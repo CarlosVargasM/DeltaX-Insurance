@@ -1,2 +1,6 @@
 # DeltaX-Insurance
 Inteligencia para seguros agrícolas, evaluación de riesgos climáticos, verificación geoespacial de daños y estimación de pérdidas productivas y económicas. Analiza mecanismos de protección financiera para agricultores, familias y comunidades rurales.
+
+## Aplicación
+
+Desde este directorio ejecuta `python3 -m http.server 8150` y abre `http://localhost:8150`. Selecciona el país y carga un CSV UTF-8 con los encabezados `parcela,superficie_ha,rendimiento_base,rendimiento_observado,precio_kg,evidencia`. Los archivos se procesan en el navegador.
