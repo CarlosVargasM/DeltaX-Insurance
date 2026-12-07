@@ -15,6 +15,8 @@
 <div class="controls">
 <label>País<select id="country"><option>El Salvador</option><option>República Dominicana</option><option>Perú</option></select></label>
 <label>Archivo de campo<input type="file" id="file" accept=".csv,text/csv" required></label>
+<label>Referencia de la fuente (opcional)<input id="source-reference" maxlength="240"></label>
+<label>Fecha de los datos (opcional)<input type="date" id="source-date"></label>
 <button>Analizar</button>
 </div>
 <p>CSV UTF-8 separado por comas, con punto decimal. Encabezados <code>parcela,superficie_ha,rendimiento_base,rendimiento_observado,precio_kg,evidencia</code>.</p>
@@ -22,7 +24,7 @@
 <section aria-label="Resultados">
 <output aria-live="polite">Selecciona un archivo para comenzar.</output>
 <div class="scroll"><table hidden><thead></thead><tbody></tbody></table></div>
-<p><button id="download" disabled>Exportar resultados CSV</button></p>
+<p><button id="download" disabled>Exportar resultados CSV</button> <button id="receipt" disabled>Descargar ficha de trazabilidad</button></p>
 </section>
 </main>
 </body>
