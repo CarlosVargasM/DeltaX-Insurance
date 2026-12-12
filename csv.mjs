@@ -58,7 +58,7 @@ export function encodeCsv(rows) {
 }
 
 export function number(row, key, index, { min = 0, max = Infinity, integer = false } = {}) {
-    const raw = row[key];
+    const raw = row[key] == null ? '' : String(row[key]).trim();
     const value = Number(raw);
     if (!raw || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ||
         !Number.isFinite(value) || value < min || value > max || (integer && !Number.isSafeInteger(value))) {

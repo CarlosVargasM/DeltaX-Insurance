@@ -12,3 +12,6 @@ La ficha JSON de trazabilidad registra país, referencia y fecha de fuente decla
 El escenario ilustrativo calcula pérdida agrícola y un pago sujeto a deducible porcentual de suma asegurada y límite. No sustituye la póliza, la evaluación pericial ni una decisión de cobertura.
 
 Disponible en la interfaz existente con exportación CSV. Pruebas controladas: `node --test tests/advanced-analysis.test.mjs`. Pendiente ejecutar pruebas, verificar la interfaz y validar con fuentes y registros reales. No se declara puesta en producción.
+
+## Referencias institucionales
+[Metodología y límites](methodology.md).
