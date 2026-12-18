@@ -5,7 +5,7 @@ from huggingface_hub import hf_hub_download
 from piper import PiperVoice
 
 class SelectedVoice:
-    PRESETS = {"Ryan": {"en":"en_US/ryan/medium/en_US-ryan-medium", "es":"es_ES/davefx/medium/es_ES-davefx-medium"}, "Alba": {"en":"en_GB/alba/medium/en_GB-alba-medium", "es":"es_ES/sharvard/medium/es_ES-sharvard-medium"}}
+    PRESETS = {"Ryan": {"en":"en/en_US/ryan/medium/en_US-ryan-medium", "es":"es/es_ES/davefx/medium/es_ES-davefx-medium"}, "Alba": {"en":"en/en_GB/alba/medium/en_GB-alba-medium", "es":"es/es_ES/sharvard/medium/es_ES-sharvard-medium"}}
     def __init__(self, device="cpu"):
         self.lock = RLock()
         self.models = {}
