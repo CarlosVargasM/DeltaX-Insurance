@@ -5,7 +5,9 @@ import ctranslate2
 from pathlib import Path
 
 class Translation:
-    def __init__(self, device="cpu"):
+    def __init__(self, device="cpu", backend="marian"):
+        self.backend = backend
+        self.device = device
         self.lock = RLock()
         self.models = {}
 
@@ -18,6 +20,17 @@ class Translation:
             return text
         with self.lock:
             pair = source, target
+            if self.backend == 'marian':
+                from transformers import MarianMTModel, MarianTokenizer
+                import torch
+                if pair not in self.models:
+                    name = f'Helsinki-NLP/opus-mt-{source}-{target}'
+                    self.models[pair] = (MarianTokenizer.from_pretrained(name), MarianMTModel.from_pretrained(name).to(self.device).eval())
+                tokenizer, engine = self.models[pair]
+                inputs = tokenizer(text, return_tensors='pt').to(self.device)
+                with torch.inference_mode():
+                    output = engine.generate(**inputs)
+                return tokenizer.decode(output[0], skip_special_tokens=True)
             if pair not in self.models:
                 installed = package.get_installed_packages()
                 if not any(p.from_code == source and p.to_code == target for p in installed):
