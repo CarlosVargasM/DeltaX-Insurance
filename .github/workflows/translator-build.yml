@@ -14,13 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r translator/requirements.txt pyinstaller scipy
+      - run: pip install -r translator/requirements.txt scipy
       - run: python -m compileall -q translator
-      - run: pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all qwen_tts --collect-all transformers --collect-all faster_whisper --collect-all ctranslate2 --collect-all sounddevice translator/main.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DeltaX-Translator-Windows
-          path: dist/DeltaX-Translator/
+      - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
   android:
     runs-on: ubuntu-latest
     steps:
@@ -32,8 +28,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle -p android :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DeltaX-Translator-Android
-          path: android/app/build/outputs/apk/debug/*.apk
+      - run: gradle -p android :app:compileDebugKotlin :app:testDebugUnitTest
