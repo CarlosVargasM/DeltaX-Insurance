@@ -5,6 +5,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     namespace = "com.deltax.translator"; compileSdk = 35
-defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "0.2" } }
+defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "0.3" } }
 
 dependencies { implementation("com.google.mlkit:translate:17.0.3") }
