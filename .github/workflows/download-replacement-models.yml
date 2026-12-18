@@ -1,0 +1,36 @@
+name: Download replacement models
+on:
+  push:
+    paths:
+      - '.github/workflows/download-replacement-models.yml'
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install argostranslate huggingface-hub
+      - run: |
+          mkdir -p models/argos models/piper
+          python - <<'PY'
+          from argostranslate import package
+          from huggingface_hub import hf_hub_download
+          from pathlib import Path
+          import shutil
+          package.update_package_index()
+          for source,target in [('es','en'),('en','es')]:
+              p=next(p for p in package.get_available_packages() if p.from_code==source and p.to_code==target)
+              shutil.copy(p.download(),Path('models/argos')/f'{source}-{target}.argosmodel')
+          for voice in ['en_US/ryan/medium/en_US-ryan-medium','es_ES/davefx/medium/es_ES-davefx-medium','en_GB/alba/medium/en_GB-alba-medium','es_ES/sharvard/medium/es_ES-sharvard-medium']:
+              for ext in ['.onnx','.onnx.json']:
+                  hf_hub_download('rhasspy/piper-voices',voice+ext,local_dir='models/piper')
+          PY
+          find models -type f -not -path '*/.cache/*' -exec sha256sum {} + > manifest.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replacement-models
+          path: |
+            models
+            manifest.sha256
