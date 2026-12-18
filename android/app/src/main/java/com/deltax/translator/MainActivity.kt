@@ -21,25 +21,25 @@ class MainActivity : Activity() {
     private fun color(hex: String) = Color.parseColor(hex)
     private fun styleButton(button: Button) {
         button.backgroundTintList = null
-        button.background = GradientDrawable().apply { setColor(color("#263b4b")); setStroke(1, color("#81b0bc")); cornerRadius = 4f * resources.displayMetrics.density }
+        button.background = GradientDrawable().apply { colors = intArrayOf(color("#294B32"), color("#426B46"), color("#31583B")); orientation = GradientDrawable.Orientation.TL_BR; setStroke(1, color("#A9B8A5")); cornerRadius = 14f * resources.displayMetrics.density }
         button.setTextColor(Color.WHITE)
         button.minHeight = (48 * resources.displayMetrics.density).toInt()
     }
     private fun adapter(items: List<String>) = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")) }
-        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")) }
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")) }
+        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")) }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speech = LocalSpeech(this)
         translation = LocalTranslation()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#101820")) }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#F8F8EE")) }
         setContentView(panel)
-        panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#ffb44c")) })
-        status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#b5e5e0")) }; panel.addView(status)
+        panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#25392C")) })
+        status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#526354")) }; panel.addView(status)
         direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
-        transcript = TextView(this).apply { setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")); textSize = 18f; setPadding(16,16,16,16) }
+        transcript = TextView(this).apply { setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; styleButton(this) }; panel.addView(start)
         panel.addView(Button(this).apply { text = "Detener"; styleButton(this); setOnClickListener { active = false; speech.stop(); status.text = "Detenido" } })
         panel.addView(ScrollView(this).apply { addView(transcript) })
