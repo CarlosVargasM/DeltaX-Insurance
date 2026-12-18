@@ -23,7 +23,7 @@ jobs:
           for source,target in [('es','en'),('en','es')]:
               p=next(p for p in package.get_available_packages() if p.from_code==source and p.to_code==target)
               shutil.copy(p.download(),Path('models/argos')/f'{source}-{target}.argosmodel')
-          for voice in ['en_US/ryan/medium/en_US-ryan-medium','es_ES/davefx/medium/es_ES-davefx-medium','en_GB/alba/medium/en_GB-alba-medium','es_ES/sharvard/medium/es_ES-sharvard-medium']:
+          for voice in ['en/en_US/ryan/medium/en_US-ryan-medium','es/es_ES/davefx/medium/es_ES-davefx-medium','en/en_GB/alba/medium/en_GB-alba-medium','es/es_ES/sharvard/medium/es_ES-sharvard-medium']:
               for ext in ['.onnx','.onnx.json']:
                   hf_hub_download('rhasspy/piper-voices',voice+ext,local_dir='models/piper')
           PY
