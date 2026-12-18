@@ -26,6 +26,9 @@ class Routing:
         sd.check_output_settings(device=virtual_output, channels=self.channels,
                                  samplerate=self.rate, dtype="float32")
 
+    def receive(self, wave, rate):
+        sd.play(np.asarray(wave, dtype=np.float32), int(rate), blocking=True)
+
     def send(self, wave, rate):
         wave = np.asarray(wave, dtype=np.float32).reshape(-1)
         if not len(wave):
