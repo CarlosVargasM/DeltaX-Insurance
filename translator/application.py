@@ -1,5 +1,6 @@
 """Application controller; no UI design assumptions."""
 from recognition import Recognition
+from echo import PlaybackReference
 from translation import Translation
 from selected_voice import SelectedVoice
 from routing import Routing
@@ -19,10 +20,15 @@ class Application:
         voice.select(speaker)
         self.voice = voice
         routing = Routing(microphone, meeting_capture, virtual_output, playback_device)
+        reference = PlaybackReference()
+        outgoing.audio_filter = reference.filter
+        def playback(wave, rate):
+            reference.push(wave, rate)
+            (receive_audio or routing.receive)(wave, rate)
         self.session = Session(outgoing, incoming, translation,
             MeasuredVoice(voice, self.metrics),
             MeasuredRouting(routing, self.metrics).send,
-            receive_text, on_error, receive_audio=receive_audio or routing.receive)
+            receive_text, on_error, receive_audio=playback)
         self.microphone = microphone
         self.meeting_capture = meeting_capture
 
