@@ -20,6 +20,22 @@ class Recognition:
             condition_on_previous_text=False)
         return " ".join(s.text.strip() for s in segments).strip(), info.language
 
+    def transcribe_segments(self, audio):
+        audio = np.asarray(audio, dtype=np.float32).reshape(-1)
+        segments, info = self.model.transcribe(audio, language=self.language, vad_filter=True, multilingual=self.language is None, condition_on_previous_text=False)
+        for segment in segments:
+            text = segment.text.strip()
+            if not text:
+                continue
+            language = self.language or info.language
+            if self.language is None:
+                clip = audio[max(0,int(segment.start*16000)):min(len(audio),int(segment.end*16000))]
+                if len(clip):
+                    _, detected = self.model.transcribe(clip, language=None, vad_filter=False, condition_on_previous_text=False)
+                    language = detected.language
+            if language in ('es','en'):
+                yield text, language
+
     def listen(self, input_device=None, stop=None, silence_seconds=0.6, sensitivity=0.008):
         frames = queue.Queue()
         rate = int(sd.query_devices(input_device, 'input')['default_samplerate'])
@@ -49,6 +65,4 @@ class Recognition:
                     if quiet >= silence_seconds * 16000:
                         audio = np.concatenate(active)
                         active, quiet = [], 0
-                        text, language = self.transcribe(audio)
-                        if text:
-                            yield text, language
+                        yield from self.transcribe_segments(audio)
