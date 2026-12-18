@@ -1,0 +1,61 @@
+import tkinter as tk
+from tkinter import ttk
+from threading import Thread
+from application import Application
+from routing import endpoints
+
+root = tk.Tk()
+root.title("DeltaX Translator")
+root.geometry("760x480")
+devices = endpoints()
+inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
+outputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["output"]}
+fields = []
+for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Salida traducida", outputs)]:
+    ttk.Label(root,text=label).pack()
+    field = ttk.Combobox(root,values=list(options),state="readonly",width=75)
+    field.pack()
+    fields.append(field)
+ttk.Label(root,text="Voz").pack()
+speaker = ttk.Combobox(root,values=["Ryan","Aiden","Vivian","Serena","Dylan","Eric","Ono_Anna","Sohee","Uncle_Fu"],state="readonly")
+speaker.pack()
+speaker.set("Ryan")
+status = tk.StringVar(value="Preparado")
+ttk.Label(root,textvariable=status).pack()
+log = tk.Text(root,height=9)
+log.pack(fill="both",expand=True)
+app = None
+def report(text):
+    root.after(0,lambda: status.set(str(text)))
+def receive(original,translated):
+    root.after(0,lambda: log.insert("end",translated+"\n"))
+def start():
+    global app
+    try:
+        args = (inputs[fields[0].get()],inputs[fields[1].get()],outputs[fields[2].get()],speaker.get())
+    except KeyError:
+        report("Selecciona los dispositivos de audio")
+        return
+    start_button.config(state="disabled")
+    def worker():
+        global app
+        try:
+            report("Cargando motores locales")
+            app = Application(*args,receive,report)
+            app.start()
+            report("Traducción activa")
+        except Exception as exc:
+            report(exc)
+            root.after(0,lambda:start_button.config(state="normal"))
+    Thread(target=worker,daemon=True).start()
+def stop():
+    if app:
+        def worker():
+            app.stop()
+            report("Detenido")
+            root.after(0,lambda:start_button.config(state="normal"))
+        Thread(target=worker,daemon=True).start()
+start_button = ttk.Button(root,text="Iniciar",command=start)
+start_button.pack(side="left")
+ttk.Button(root,text="Detener",command=stop).pack(side="left")
+root.mainloop()
