@@ -22,7 +22,7 @@ class Application:
         self.session = Session(outgoing, incoming, translation,
             MeasuredVoice(voice, self.metrics),
             MeasuredRouting(routing, self.metrics).send,
-            receive_text, on_error, receive_audio=receive_audio)
+            receive_text, on_error, receive_audio=receive_audio or routing.receive)
         self.microphone = microphone
         self.meeting_capture = meeting_capture
 
