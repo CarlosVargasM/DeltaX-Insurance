@@ -19,11 +19,19 @@ class MainActivity : Activity() {
     private lateinit var meetingAudio: MeetingAudio
     private var ready = false
     private var active = false
+    private var pendingStart: (() -> Unit)? = null
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) pendingStart?.invoke()
+        else if (requestCode == 1) status.text = "Permiso de micrófono denegado"
+    }
     private fun color(hex: String) = Color.parseColor(hex)
     private fun styleButton(button: Button) {
         button.backgroundTintList = null
         button.background = GradientDrawable().apply { colors = intArrayOf(color("#294B32"), color("#426B46"), color("#31583B")); orientation = GradientDrawable.Orientation.TL_BR; setStroke(1, color("#A9B8A5")); cornerRadius = 14f * resources.displayMetrics.density }
         button.setTextColor(Color.WHITE)
+        button.isAllCaps = false
+        button.layoutParams = LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() }
         button.minHeight = (48 * resources.displayMetrics.density).toInt()
     }
     private fun adapter(items: List<String>) = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
@@ -32,6 +40,9 @@ class MainActivity : Activity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = color("#F8F8EE")
+        window.navigationBarColor = color("#F8F8EE")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         speech = LocalSpeech(this)
         meetingAudio = MeetingAudio(this)
         translation = LocalTranslation()
@@ -57,6 +68,8 @@ class MainActivity : Activity() {
                     meetingAudio.stop()
                     mode = name
                     modeStatus.text = localized(name)
+                    status.text = localized("Detenido")
+                    direction.visibility = if (mode == "Discurso") View.VISIBLE else View.GONE
                 }
             })
         }
@@ -72,6 +85,7 @@ class MainActivity : Activity() {
             languageBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
+                layoutParams = LinearLayout.LayoutParams(-2,-2)
                 setOnClickListener {
                     english = lang == "EN"
                     labels.forEach { (view, original) -> view.text = localized(original) }
@@ -99,6 +113,7 @@ class MainActivity : Activity() {
             welcomeBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
+                layoutParams = LinearLayout.LayoutParams(-2,-2)
                 setOnClickListener {
                     languageBar.getChildAt(if (lang == "ES") 0 else 1).performClick()
                     headline.text = if (english) "SPEAK.\nCOMMUNICATE.\nCONNECT." else "HABLA.\nCOMUNICA.\nCONECTA."
@@ -113,12 +128,23 @@ class MainActivity : Activity() {
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = localized("Voz local no disponible") } }
-        translation.prepare({ ready = true; status.text = localized("Modelos preparados") }, { status.text = it.message })
+        var preparing = false
+        var requested = false
+        fun prepareModels() {
+            if (preparing) return
+            preparing = true
+            status.text = localized("Preparando modelos locales")
+            translation.prepare({ preparing = false; ready = true; status.text = localized("Modelos preparados"); if(requested) start.performClick() }, { preparing = false; requested = false; status.text = "Error modelos: "+it.message+". Pulsa Iniciar para reintentar." })
+        }
+        prepareModels()
+        pendingStart = { start.performClick() }
         start.setOnClickListener {
 
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
-            if(!ready || voices.selectedItem == null) { status.text = localized("Modelos o voz no disponibles"); return@setOnClickListener }
-            if(!speech.selectVoice(voices.selectedItem.toString())) return@setOnClickListener
+            if(!ready) { requested = true; prepareModels(); status.text = localized("Preparando modelos locales"); return@setOnClickListener }
+            requested = false
+            if(voices.selectedItem == null) { refreshVoices(); if(voices.selectedItem == null) { status.text = localized("Voz local no disponible"); return@setOnClickListener } }
+            if(!speech.selectVoice(voices.selectedItem.toString())) { status.text = localized("Voz local no disponible"); return@setOnClickListener }
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
                 if (mode == "Reunión" && !meetingAudio.start()) { status.text = if (english) "Connect a meeting audio device" else "Conecta un dispositivo de audio para reunión"; return@setOnClickListener }
