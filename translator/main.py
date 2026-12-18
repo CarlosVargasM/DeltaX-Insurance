@@ -19,9 +19,9 @@ root.option_add("*TCombobox*Listbox.background", "#F1F2E8")
 root.option_add("*TCombobox*Listbox.foreground", "#25392C")
 tk.Label(root,text="DeltaX Translator",bg="#F8F8EE",fg="#25392C",font=("Segoe UI",22,"bold")).pack(pady=12)
 mode = tk.StringVar(value="Discurso")
-mode_status = tk.StringVar(value="Discurso y Conversación: integración pendiente")
+mode_status = tk.StringVar(value="Selecciona un modo")
 for name in ("Discurso", "Conversación", "Reunión"):
-    ttk.Button(root,text=name,command=lambda n=name: (mode.set(n),mode_status.set(n + (": configurar audio" if n == "Reunión" else ": integración pendiente")))).pack(fill="x",padx=24,pady=3)
+    ttk.Button(root,text=name,command=lambda n=name: (mode.set(n),mode_status.set(n))).pack(fill="x",padx=24,pady=3)
 ttk.Label(root,textvariable=mode_status).pack()
 devices = endpoints()
 inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
@@ -36,6 +36,9 @@ tttk.Label(root,text="Voz").pack()
 speaker = ttk.Combobox(root,values=["Ryan","Alba","Qwen Ryan","Scottish Gentleman"],state="readonly")
 speaker.pack()
 speaker.set("Ryan")
+target = ttk.Combobox(root,values=["English","Español"],state="readonly")
+target.set("English")
+target.pack()
 status = tk.StringVar(value="Preparado")
 ttk.Label(root,textvariable=status).pack()
 log = tk.Text(root,height=9,bg="#F1F2E8",fg="#25392C",insertbackground="#25392C",highlightbackground="#426B46",highlightthickness=1,font=("Segoe UI",12))
@@ -47,11 +50,10 @@ def receive(original,translated):
     root.after(0,lambda: log.insert("end",translated+"\n"))
 def start():
     global app
-    if mode.get() != "Reunión":
-        report("Modo pendiente de integración")
-        return
+    selected_mode = {"Reunión":"meeting","Discurso":"speech","Conversación":"conversation"}[mode.get()]
+    target_language = "en" if target.get() == "English" else "es"
     try:
-        args = (inputs[fields[0].get()],inputs[fields[1].get()],outputs[fields[2].get()],speaker.get())
+        args = (inputs[fields[0].get()],inputs[fields[1].get()] if selected_mode == "meeting" else None,outputs[fields[2].get()] if selected_mode == "meeting" else None,speaker.get())
         playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
@@ -61,7 +63,7 @@ def start():
         global app
         try:
             report("Cargando motores locales")
-            app = Application(*args,receive,report,playback_device=playback)
+            app = Application(*args,receive,report,playback_device=playback,mode=selected_mode,target_language=target_language)
             app.start()
             report("Traducción activa")
         except Exception as exc:
@@ -80,7 +82,7 @@ start_button.pack(side="left")
 ttk.Button(root,text="Detener",command=stop).pack(side="left")
 # Interface language is independent of translation direction.
 ui_language = tk.StringVar(value="ES")
-dictionary = {"Discurso":"Speech","Conversación":"Conversation","Reunión":"Meeting","Micrófono":"Microphone","Audio reunión":"Meeting audio","Micrófono virtual de reunión":"Virtual meeting microphone","Auriculares / Bluetooth / USB":"Headphones / Bluetooth / USB","Voz":"Voice","Iniciar":"Start","Detener":"Stop","Preparado":"Ready","Discurso y Conversación: integración pendiente":"Speech and Conversation: integration pending","Modo pendiente de integración":"Mode integration pending","Selecciona los dispositivos de audio":"Select audio devices","Cargando motores locales":"Loading local engines","Traducción activa":"Translation active","Detenido":"Stopped"}
+dictionary = {"Discurso":"Speech","Conversación":"Conversation","Reunión":"Meeting","Micrófono":"Microphone","Audio reunión":"Meeting audio","Micrófono virtual de reunión":"Virtual meeting microphone","Auriculares / Bluetooth / USB":"Headphones / Bluetooth / USB","Voz":"Voice","Iniciar":"Start","Detener":"Stop","Preparado":"Ready","Discurso y Conversación: integración pendiente":"Select a mode","Modo pendiente de integración":"Mode integration pending","Selecciona los dispositivos de audio":"Select audio devices","Cargando motores locales":"Loading local engines","Traducción activa":"Translation active","Detenido":"Stopped"}
 labels = [(widget,widget.cget("text")) for widget in root.winfo_children() if isinstance(widget,(ttk.Label,ttk.Button)) and not (isinstance(widget,ttk.Label) and widget.cget("textvariable"))]
 def change_language(lang):
     ui_language.set(lang)
