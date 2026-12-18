@@ -9,7 +9,7 @@ from performance import Metrics, MeasuredTranslation, MeasuredVoice, MeasuredRou
 class Application:
     def __init__(self, microphone, meeting_capture, virtual_output,
                  speaker, receive_text, on_error,
-                 device="cpu"):
+                 device="cpu", receive_audio=None):
         self.metrics = Metrics()
         outgoing = Recognition(language="es", device=device)
         incoming = Recognition(language="en", device=device)
@@ -22,7 +22,7 @@ class Application:
         self.session = Session(outgoing, incoming, translation,
             MeasuredVoice(voice, self.metrics),
             MeasuredRouting(routing, self.metrics).send,
-            receive_text, on_error)
+            receive_text, on_error, receive_audio=receive_audio)
         self.microphone = microphone
         self.meeting_capture = meeting_capture
 
