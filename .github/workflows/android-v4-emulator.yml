@@ -27,11 +27,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Prepare spoken test fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng pulseaudio-utils
+          espeak-ng -v es -w /tmp/es.wav "Buenos días, necesitamos agua."
+          espeak-ng -v en-us -w /tmp/en.wav "Good morning, we need water."
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb shell pm grant com.deltax.translator android.permission.RECORD_AUDIO
@@ -40,6 +47,9 @@ jobs:
             adb shell dumpsys package com.deltax.translator | grep versionName
             adb shell screencap -p /sdcard/welcome.png
             adb pull /sdcard/welcome.png welcome.png
+            adb shell uiautomator dump /sdcard/window.xml
+            adb pull /sdcard/window.xml window.xml
+            python3 android/verify_voice_ui.py
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-welcome
