@@ -12,6 +12,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -22,7 +23,7 @@ jobs:
           pattern: model-*
           path: downloaded
       - run: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install qwen-tts faster-whisper transformers sentencepiece sacremoses soundfile
+      - run: pip install qwen-tts faster-whisper transformers sentencepiece sacremoses soundfile argostranslate
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng sox
       - run: espeak-ng -v es -w sample-es.wav "Buenos días. Estamos trabajando en la traducción de reuniones."
       - run: espeak-ng -v en -w sample-en.wav "Good morning. We are working on meeting translation."
@@ -35,12 +36,16 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import torch, soundfile as sf
+          import sys
+          sys.path.insert(0,'translator')
+          from translation import Translation
           from faster_whisper import WhisperModel
           from transformers import MarianMTModel, MarianTokenizer
           from qwen_tts import Qwen3TTSModel
           root = Path('downloaded')
           def model(name): return str(root / ('model-'+name) / 'models')
           whisper = WhisperModel(model('recognition'), device='cpu', compute_type='int8')
+          engine = Translation()
           for lang, direction in [('es','es-en'),('en','en-es')]:
               segments, _ = whisper.transcribe('sample-'+lang+'.wav',language=lang)
               original = ' '.join(s.text for s in segments).strip()
@@ -48,10 +53,11 @@ jobs:
               print('Recognition:', lang, original, flush=True)
               tokenizer = MarianTokenizer.from_pretrained(model(direction))
               translator = MarianMTModel.from_pretrained(model(direction), weights_only=False)
-              translated = tokenizer.decode(translator.generate(**tokenizer(original,return_tensors='pt'))[0],skip_special_tokens=True)
+              engine.models[(lang,direction.split('-')[1])] = (tokenizer,translator.eval())
+              translated = engine.translate(original,lang,direction.split('-')[1])
               assert translated
               print(direction, original, '=>', translated, flush=True)
-          del whisper, translator
+          del whisper, translator, engine
           import gc
           gc.collect()
           for name in ['custom-voice','voice-design']:
