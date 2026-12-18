@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         transcript = TextView(this).apply { setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
         panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
-        panel.addView(ScrollView(this).apply { addView(transcript) })
+        panel.addView(ScrollView(this).apply { addView(transcript) }, LinearLayout.LayoutParams(-1,0,1f))
         for (lang in listOf("ES","EN")) {
             languageBar.addView(Button(this).apply {
                 text = lang
@@ -101,14 +101,18 @@ class MainActivity : Activity() {
             setPadding(32,32,32,32)
             setBackgroundColor(color("#F8F8EE"))
         }
-        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.END }
-        welcome.addView(welcomeBar)
+        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; letterSpacing = 0.12f; textSize = 16f; setTextColor(color("#25392C")) }, LinearLayout.LayoutParams(0,-2,1f)) }
+        welcome.addView(welcomeBar, LinearLayout.LayoutParams(-1,-2))
         welcome.addView(TextView(this).apply { text = "DeltaX"; textSize = 48f; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")) })
         welcome.addView(TextView(this).apply { text = "Agtech · Carbon Credits · Green Finance"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")) })
         val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 34f; typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")); setPadding(0,64,0,64) }
         welcome.addView(headline)
-        val begin = Button(this).apply { text = "Comenzar"; styleButton(this); setOnClickListener { setContentView(panel) } }
+        val description = TextView(this).apply { text = "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."; textSize = 18f; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")); setPadding(0,0,0,24) }
+        welcome.addView(description)
+        welcome.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
+        val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); setOnClickListener { setContentView(panel) } }
         welcome.addView(begin, LinearLayout.LayoutParams(-1,-2))
+        val footer = TextView(this).apply { text = "Español · English · Traducción por voz"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")); setPadding(0,12,0,12) }; welcome.addView(footer)
         for (lang in listOf("ES","EN")) {
             welcomeBar.addView(Button(this).apply {
                 text = lang
@@ -116,8 +120,11 @@ class MainActivity : Activity() {
                 layoutParams = LinearLayout.LayoutParams(-2,-2)
                 setOnClickListener {
                     languageBar.getChildAt(if (lang == "ES") 0 else 1).performClick()
+                    for (i in 1..2) { val b = welcomeBar.getChildAt(i) as? Button ?: continue; b.alpha = if (b.text == lang) 1f else 0.65f }
                     headline.text = if (english) "SPEAK.\nCOMMUNICATE.\nCONNECT." else "HABLA.\nCOMUNICA.\nCONECTA."
-                    begin.text = if (english) "Begin" else "Comenzar"
+                    begin.text = if (english) "Begin  →" else "Comenzar  →"
+                    description.text = if (english) "Communicate in your language. Listen and translate conversations, speeches and meetings." else "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."
+                    footer.text = if (english) "Spanish · English · Voice translation" else "Español · English · Traducción por voz"
                 }
             })
         }
