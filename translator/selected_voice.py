@@ -1,43 +1,31 @@
-"""Local preset voice synthesis without personal recordings."""
-import numpy as np
-import torch
+"""Local ONNX Piper voice synthesis."""
 from threading import RLock
-from qwen_tts import Qwen3TTSModel
+import numpy as np
+from huggingface_hub import hf_hub_download
+from piper import PiperVoice
 
 class SelectedVoice:
-    LANGUAGES = {"es": "Spanish", "en": "English"}
-
+    PRESETS = {"Ryan": {"en":"en_US/ryan/medium/en_US-ryan-medium", "es":"es_ES/davefx/medium/es_ES-davefx-medium"}, "Alba": {"en":"en_GB/alba/medium/en_GB-alba-medium", "es":"es_ES/sharvard/medium/es_ES-sharvard-medium"}}
     def __init__(self, device="cpu"):
         self.lock = RLock()
-        self.model = Qwen3TTSModel.from_pretrained(
-            "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
-            device_map=device,
-            dtype=torch.float32 if device == "cpu" else torch.bfloat16,
-            attn_implementation="eager")
+        self.models = {}
         self.speaker = None
-        self.device = device
-        self.design = None
 
     def voices(self):
-        return list(self.model.get_supported_speakers()) + ['Scottish Gentleman']
+        return list(self.PRESETS)
 
     def select(self, speaker):
-        available = {name.casefold(): name for name in self.voices()}
-        speaker = available.get(speaker.casefold())
-        if speaker is None:
-            raise ValueError("Unknown voice")
-        with self.lock:
-            self.speaker = speaker
+        name = next((n for n in self.PRESETS if n.casefold()==speaker.casefold()), None)
+        if name is None:
+            raise ValueError("Voice unavailable in Piper: "+speaker)
+        self.speaker = name
 
     def synthesize(self, text, language):
-        with self.lock, torch.inference_mode():
-            if self.speaker is None:
-                raise RuntimeError("Select a voice first")
-            if self.speaker == 'Scottish Gentleman':
-                if self.design is None:
-                    self.design = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', device_map=self.device, dtype=torch.float32 if self.device == 'cpu' else torch.bfloat16, attn_implementation='eager')
-                waves, rate = self.design.generate_voice_design(text=text, language=self.LANGUAGES[language], instruct='Mature male voice, deep resonant baritone, Scottish English accent, measured elegant delivery, clear articulation.')
-                return np.asarray(waves[0], dtype=np.float32), int(rate)
-            waves, rate = self.model.generate_custom_voice(
-                text=text, language=self.LANGUAGES[language], speaker=self.speaker)
-            return np.asarray(waves[0], dtype=np.float32), int(rate)
+        with self.lock:
+            path = self.PRESETS[self.speaker][language]
+            if path not in self.models:
+                model = hf_hub_download("rhasspy/piper-voices", path+".onnx")
+                config = hf_hub_download("rhasspy/piper-voices", path+".onnx.json")
+                self.models[path] = PiperVoice.load(model, config_path=config)
+            chunks = list(self.models[path].synthesize(text))
+            return np.concatenate([c.audio_float_array for c in chunks]), chunks[0].sample_rate
