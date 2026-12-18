@@ -1,6 +1,8 @@
 """Automatic utterance translation with independent incoming/outgoing channels."""
 from threading import Event, Thread
 from queue import Queue, Empty
+from collections import deque
+from threading import RLock
 
 class Session:
     def __init__(self, outgoing, incoming, translation, voice, send_audio,
@@ -15,6 +17,8 @@ class Session:
         self.on_error = on_error
         self.stop_event = Event()
         self.threads = []
+        self.echo_lock = RLock()
+        self.last_output = {True: deque(maxlen=1), False: deque(maxlen=1)}
 
     def start(self, microphone, meeting_capture):
         if self.threads:
@@ -48,6 +52,9 @@ class Session:
                 except Empty:
                     continue
                 target = "en" if outgoing else "es"
+                # Opposite-language playback must not be translated back.
+                if language.split("-")[0] == target:
+                    continue
                 translated = self.translation.translate(text, language, target)
                 self.receive_text(text, translated)
                 wave, rate = self.voice.synthesize(translated, target)
