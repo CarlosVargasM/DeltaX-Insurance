@@ -52,9 +52,9 @@ jobs:
               print('Recognition:',source,original,flush=True)
               p=next(p for p in package.get_installed_packages() if p.from_code==source and p.to_code==target)
               root=Path(p.package_path)
-              sp=sentencepiece.SentencePieceProcessor(model_file=str(next(p for p in root.rglob('*.model') if 'stanza' not in p.parts)))
+              sp=p.tokenizer
               engine=ctranslate2.Translator(str(root/'model'),device='cpu',compute_type='int8')
-              result=sp.decode(engine.translate_batch([sp.encode(original,out_type=str)])[0].hypotheses[0])
+              result=sp.decode(engine.translate_batch([sp.encode(original)])[0].hypotheses[0])
               assert result
               translated=perf_counter()
               print(source,original,'=>',result,'recognition seconds',recognized-start,'translation seconds',translated-recognized)
