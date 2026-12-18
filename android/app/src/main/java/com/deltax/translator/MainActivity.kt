@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.*
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.ViewGroup
 
 class MainActivity : Activity() {
     private lateinit var speech: LocalSpeech
@@ -14,21 +18,32 @@ class MainActivity : Activity() {
     private lateinit var transcript: TextView
     private var ready = false
     private var active = false
+    private fun color(hex: String) = Color.parseColor(hex)
+    private fun styleButton(button: Button) {
+        button.backgroundTintList = null
+        button.background = GradientDrawable().apply { setColor(color("#263b4b")); setStroke(1, color("#81b0bc")); cornerRadius = 4f * resources.displayMetrics.density }
+        button.setTextColor(Color.WHITE)
+        button.minHeight = (48 * resources.displayMetrics.density).toInt()
+    }
+    private fun adapter(items: List<String>) = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")) }
+        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")) }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speech = LocalSpeech(this)
         translation = LocalTranslation()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24) }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#101820")) }
         setContentView(panel)
-        panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f })
-        status = TextView(this).apply { text = "Preparando modelos locales" }; panel.addView(status)
-        direction = Spinner(this); direction.adapter = ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf("Español → English","English → Español")); panel.addView(direction)
+        panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#ffb44c")) })
+        status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#b5e5e0")) }; panel.addView(status)
+        direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
-        transcript = TextView(this)
-        val start = Button(this).apply { text = "Iniciar" }; panel.addView(start)
-        panel.addView(Button(this).apply { text = "Detener"; setOnClickListener { active = false; speech.stop(); status.text = "Detenido" } })
+        transcript = TextView(this).apply { setTextColor(color("#e4eef3")); setBackgroundColor(color("#17232d")); textSize = 18f; setPadding(16,16,16,16) }
+        val start = Button(this).apply { text = "Iniciar"; styleButton(this) }; panel.addView(start)
+        panel.addView(Button(this).apply { text = "Detener"; styleButton(this); setOnClickListener { active = false; speech.stop(); status.text = "Detenido" } })
         panel.addView(ScrollView(this).apply { addView(transcript) })
-        fun refreshVoices() { voices.adapter = ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,speech.voices(if(direction.selectedItemPosition == 0) "en" else "es")) }
+        fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); refreshVoices() }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
