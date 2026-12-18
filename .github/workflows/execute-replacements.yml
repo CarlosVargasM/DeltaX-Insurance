@@ -36,8 +36,11 @@ jobs:
           from time import perf_counter
           from argostranslate import package
           import sys
+          import soundfile as sf
           sys.path.insert(0,'translator')
           from translation import Translation
+          from selected_voice import SelectedVoice
+          assert 'Scottish Gentleman' in SelectedVoice().voices()
           from session import Session
           from queue import Queue
           import soundfile as sf
@@ -77,6 +80,8 @@ jobs:
                   chunks=list(v.synthesize(text))
                   return np.concatenate([c.audio_float_array for c in chunks]),chunks[0].sample_rate
           from threading import Thread
+          import compileall
+          assert compileall.compile_dir('translator',quiet=1)
           for source,target in [('es','en'),('en','es')]:
               segments,_=whisper.transcribe(source+'.wav',language=source)
               q=Queue()
