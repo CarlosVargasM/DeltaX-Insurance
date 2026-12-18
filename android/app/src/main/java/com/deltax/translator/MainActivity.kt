@@ -78,6 +78,32 @@ class MainActivity : Activity() {
                 }
             })
         }
+        val welcome = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(32,32,32,32)
+            setBackgroundColor(color("#F8F8EE"))
+        }
+        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.END }
+        welcome.addView(welcomeBar)
+        welcome.addView(TextView(this).apply { text = "DeltaX"; textSize = 48f; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")) })
+        welcome.addView(TextView(this).apply { text = "Agtech · Carbon Credits · Green Finance"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")) })
+        val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 34f; typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")); setPadding(0,64,0,64) }
+        welcome.addView(headline)
+        val begin = Button(this).apply { text = "Comenzar"; styleButton(this); setOnClickListener { setContentView(panel) } }
+        welcome.addView(begin, LinearLayout.LayoutParams(-1,-2))
+        for (lang in listOf("ES","EN")) {
+            welcomeBar.addView(Button(this).apply {
+                text = lang
+                styleButton(this)
+                setOnClickListener {
+                    languageBar.getChildAt(if (lang == "ES") 0 else 1).performClick()
+                    headline.text = if (english) "SPEAK.\nCOMMUNICATE.\nCONNECT." else "HABLA.\nCOMUNICA.\nCONECTA."
+                    begin.text = if (english) "Begin" else "Comenzar"
+                }
+            })
+        }
+        setContentView(welcome)
         fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); refreshVoices() }
