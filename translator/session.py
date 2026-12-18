@@ -33,9 +33,11 @@ class Session:
             if recognizer is None:
                 continue
             q = Queue()
+            audio_queue = Queue()
             self.threads.extend([
+                Thread(target=self._play, args=(audio_queue, outgoing), daemon=True),
                 Thread(target=self._capture, args=(recognizer, device, q), daemon=True),
-                Thread(target=self._process, args=(q, outgoing), daemon=True)])
+                Thread(target=self._process, args=(q, outgoing, audio_queue), daemon=True)])
         for thread in self.threads:
             thread.start()
 
@@ -47,7 +49,7 @@ class Session:
             self.on_error(exc)
             self.stop_event.set()
 
-    def _process(self, q, outgoing):
+    def _process(self, q, outgoing, audio_queue=None):
         try:
             while not self.stop_event.is_set():
                 try:
@@ -60,10 +62,26 @@ class Session:
                 translated = text if language.split("-")[0] == target else self.translation.translate(text, language, target)
                 self.receive_text(text, translated)
                 wave, rate = self.voice.synthesize(translated, target)
-                if outgoing:
+                if audio_queue is not None:
+                    audio_queue.put((wave, rate))
+                elif outgoing:
                     self.send_audio(wave, rate)
                 elif self.receive_audio is not None:
                     self.receive_audio(wave, rate)
+        except Exception as exc:
+            self.on_error(exc)
+            self.stop_event.set()
+
+    def _play(self, q, outgoing):
+        try:
+            while not self.stop_event.is_set():
+                try:
+                    wave, rate = q.get(timeout=0.1)
+                except Empty:
+                    continue
+                sink = self.send_audio if outgoing else self.receive_audio
+                if sink is not None:
+                    sink(wave, rate)
         except Exception as exc:
             self.on_error(exc)
             self.stop_event.set()
