@@ -11,10 +11,13 @@ def endpoints():
             for i, d in enumerate(sd.query_devices())]
 
 class Routing:
-    def __init__(self, microphone, meeting_capture, virtual_output):
+    def __init__(self, microphone, meeting_capture, virtual_output, playback_device=None):
         self.microphone = microphone
         self.meeting_capture = meeting_capture
         self.virtual_output = virtual_output
+        self.playback_device = playback_device
+        if playback_device is not None and playback_device == virtual_output:
+            raise ValueError('Select distinct physical playback and virtual microphone outputs')
         self.lock = threading.Lock()
         if microphone == meeting_capture:
             raise ValueError("Separate physical microphone and incoming meeting audio")
@@ -27,7 +30,7 @@ class Routing:
                                  samplerate=self.rate, dtype="float32")
 
     def receive(self, wave, rate):
-        sd.play(np.asarray(wave, dtype=np.float32), int(rate), blocking=True)
+        sd.play(np.asarray(wave, dtype=np.float32), int(rate), device=self.playback_device, blocking=True)
 
     def send(self, wave, rate):
         wave = np.asarray(wave, dtype=np.float32).reshape(-1)
