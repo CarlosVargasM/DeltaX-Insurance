@@ -6,3 +6,5 @@ sounddevice
 numpy
 soundfile
 scipy
+qwen-tts
+torch
