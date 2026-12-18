@@ -22,7 +22,7 @@ class Routing:
         if microphone == meeting_capture:
             raise ValueError("Separate physical microphone and incoming meeting audio")
         for device in (microphone, meeting_capture):
-            sd.check_input_settings(device=device, channels=1, samplerate=16000, dtype="float32")
+            sd.check_input_settings(device=device, channels=1, samplerate=int(sd.query_devices(device, "input")["default_samplerate"]), dtype="float32")
         self.info = sd.query_devices(virtual_output, "output")
         self.rate = int(self.info["default_samplerate"])
         self.channels = min(2, int(self.info["max_output_channels"]))
