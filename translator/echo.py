@@ -21,3 +21,22 @@ class EchoCanceller:
                 out[i]=error
                 self.weights+=self.adaptation*error*self.history/(1e-6+np.dot(self.history,self.history))
         return out
+
+class PlaybackReference:
+    """Buffer playback reference at recognition sample rate."""
+    def __init__(self):
+        from collections import deque
+        self.frames=deque()
+        self.lock=RLock()
+        self.canceller=EchoCanceller()
+    def push(self,wave,rate):
+        from scipy.signal import resample_poly
+        from math import gcd
+        g=gcd(int(rate),16000)
+        data=resample_poly(np.asarray(wave,dtype=np.float32).reshape(-1),16000//g,int(rate)//g)
+        with self.lock:
+            self.frames.extend(data)
+    def filter(self,mic):
+        with self.lock:
+            ref=np.array([self.frames.popleft() if self.frames else 0.0 for _ in mic],dtype=np.float32)
+        return self.canceller.process(mic,ref)
