@@ -19,6 +19,8 @@ class MainActivity : Activity() {
     private lateinit var meetingAudio: MeetingAudio
     private var ready = false
     private var active = false
+    private var requested = false
+    private var sessionId = 0
     private var pendingStart: (() -> Unit)? = null
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -63,6 +65,7 @@ class MainActivity : Activity() {
                 labels.add(this to name)
                 styleButton(this)
                 setOnClickListener {
+                    requested = false; sessionId++
                     active = false
                     speech.stop()
                     meetingAudio.stop()
@@ -79,7 +82,7 @@ class MainActivity : Activity() {
         voices = Spinner(this); panel.addView(voices)
         transcript = TextView(this).apply { setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
-        panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
+        panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
         panel.addView(ScrollView(this).apply { addView(transcript) }, LinearLayout.LayoutParams(-1,0,1f))
         for (lang in listOf("ES","EN")) {
             languageBar.addView(Button(this).apply {
@@ -131,12 +134,11 @@ class MainActivity : Activity() {
         setContentView(welcome)
         fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); meetingAudio.stop(); refreshVoices() }
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); refreshVoices() }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = localized("Voz local no disponible") } }
         var preparing = false
-        var requested = false
         fun prepareModels() {
             if (preparing) return
             preparing = true
@@ -150,21 +152,23 @@ class MainActivity : Activity() {
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
             if(!ready) { requested = true; prepareModels(); status.text = localized("Preparando modelos locales"); return@setOnClickListener }
             requested = false
-            if(voices.selectedItem == null) { refreshVoices(); if(voices.selectedItem == null) { status.text = localized("Voz local no disponible"); return@setOnClickListener } }
-            if(!speech.selectVoice(voices.selectedItem.toString())) { status.text = localized("Voz local no disponible"); return@setOnClickListener }
+            if(active) return@setOnClickListener
+            if(voices.selectedItem == null) refreshVoices()
+            voices.selectedItem?.toString()?.let { speech.selectVoice(it) }
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
                 if (mode == "Reunión" && !meetingAudio.start()) { status.text = if (english) "Connect a meeting audio device" else "Conecta un dispositivo de audio para reunión"; return@setOnClickListener }
                 active = true
+                val currentSession = ++sessionId
                 speech.listen(source, { original, detected ->
                     val target = if (mode != "Discurso") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
                     val deliver: (String) -> Unit = { translated ->
-                        if (active) {
+                        if (active && currentSession == sessionId) {
                             val selected = voices.selectedItem?.toString()
                             val available = speech.voices(target)
                             val voice = if (selected in available) selected else available.firstOrNull()
+                            transcript.append(original+"\n"+translated+"\n\n")
                             if (voice != null && speech.selectVoice(voice)) {
-                                transcript.append(original+"\n"+translated+"\n\n")
                                 speech.speak(translated)
                             } else status.text = localized("Voz local no disponible")
                         }
