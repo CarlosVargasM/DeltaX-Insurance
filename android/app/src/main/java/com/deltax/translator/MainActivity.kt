@@ -36,6 +36,21 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#F8F8EE")) }
         setContentView(panel)
         panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#25392C")) })
+        var mode = "Discurso"
+        val modeStatus = TextView(this).apply { text = "Discurso"; setTextColor(color("#526354")) }
+        for (name in listOf("Discurso", "Conversación", "Reunión")) {
+            panel.addView(Button(this).apply {
+                text = name
+                styleButton(this)
+                setOnClickListener {
+                    active = false
+                    speech.stop()
+                    mode = name
+                    modeStatus.text = name + if (name == "Reunión") ": integración pendiente" else ""
+                }
+            })
+        }
+        panel.addView(modeStatus)
         status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#526354")) }; panel.addView(status)
         direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
@@ -51,6 +66,7 @@ class MainActivity : Activity() {
         speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = "Voz local no disponible" } }
         translation.prepare({ ready = true; status.text = "Modelos preparados" }, { status.text = it.message })
         start.setOnClickListener {
+            if (mode == "Reunión") { status.text = "Audio de reunión pendiente de integración"; return@setOnClickListener }
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
             if(!ready || voices.selectedItem == null) { status.text = "Modelos o voz no disponibles"; return@setOnClickListener }
             if(!speech.selectVoice(voices.selectedItem.toString())) return@setOnClickListener
