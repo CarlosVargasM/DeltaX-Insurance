@@ -33,7 +33,8 @@ jobs:
           python -u - <<'PY'
           from pathlib import Path
           from time import perf_counter
-          from argostranslate import package, translate
+          from argostranslate import package
+          import ctranslate2, sentencepiece
           from faster_whisper import WhisperModel
           from piper import PiperVoice
           import wave
@@ -48,7 +49,12 @@ jobs:
               original=' '.join(s.text for s in segments).strip()
               assert original
               recognized=perf_counter()
-              result=translate.translate(original,source,target)
+              print('Recognition:',source,original,flush=True)
+              p=next(p for p in package.get_installed_packages() if p.from_code==source and p.to_code==target)
+              root=Path(p.package_path)
+              sp=sentencepiece.SentencePieceProcessor(model_file=str(root/'sentencepiece.model'))
+              engine=ctranslate2.Translator(str(root/'model'),device='cpu',compute_type='int8')
+              result=sp.decode(engine.translate_batch([sp.encode(original,out_type=str)])[0].hypotheses[0])
               assert result
               translated=perf_counter()
               print(source,original,'=>',result,'recognition seconds',recognized-start,'translation seconds',translated-recognized)
