@@ -10,11 +10,15 @@ class SelectedVoice:
         self.lock = RLock()
         self.models = {}
         self.speaker = None
+        self.qwen = {}
 
     def voices(self):
-        return list(self.PRESETS)
+        return list(self.PRESETS) + ['Scottish Gentleman', 'Qwen Ryan']
 
     def select(self, speaker):
+        if speaker in ('Scottish Gentleman', 'Qwen Ryan'):
+            self.speaker = speaker
+            return
         name = next((n for n in self.PRESETS if n.casefold()==speaker.casefold()), None)
         if name is None:
             raise ValueError("Voice unavailable in Piper: "+speaker)
@@ -22,6 +26,19 @@ class SelectedVoice:
 
     def synthesize(self, text, language):
         with self.lock:
+            if self.speaker in ('Scottish Gentleman', 'Qwen Ryan'):
+                import torch
+                from qwen_tts import Qwen3TTSModel
+                design = self.speaker == 'Scottish Gentleman'
+                kind = '1.7B-VoiceDesign' if design else '0.6B-CustomVoice'
+                if kind not in self.qwen:
+                    self.qwen[kind] = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-'+kind, device_map='cpu', dtype=torch.float32, attn_implementation='eager')
+                lang = 'English' if language == 'en' else 'Spanish'
+                if design:
+                    waves, rate = self.qwen[kind].generate_voice_design(text=text,language=lang,instruct='Mature male deep baritone, measured elegant delivery, Scottish accent when speaking English.')
+                else:
+                    waves, rate = self.qwen[kind].generate_custom_voice(text=text,language=lang,speaker='Ryan')
+                return np.asarray(waves[0],dtype=np.float32),rate
             path = self.PRESETS[self.speaker][language]
             if path not in self.models:
                 model = hf_hub_download("rhasspy/piper-voices", path+".onnx")
