@@ -16,6 +16,7 @@ class MainActivity : Activity() {
     private lateinit var voices: Spinner
     private lateinit var direction: Spinner
     private lateinit var transcript: TextView
+    private lateinit var meetingAudio: MeetingAudio
     private var ready = false
     private var active = false
     private fun color(hex: String) = Color.parseColor(hex)
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speech = LocalSpeech(this)
+        meetingAudio = MeetingAudio(this)
         translation = LocalTranslation()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#F8F8EE")) }
         setContentView(panel)
@@ -52,8 +54,9 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     active = false
                     speech.stop()
+                    meetingAudio.stop()
                     mode = name
-                    modeStatus.text = localized(name) + if (name == "Reunión") (if (english) ": integration pending" else ": integración pendiente") else ""
+                    modeStatus.text = localized(name)
                 }
             })
         }
@@ -63,7 +66,7 @@ class MainActivity : Activity() {
         voices = Spinner(this); panel.addView(voices)
         transcript = TextView(this).apply { setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
-        panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { active = false; speech.stop(); status.text = localized("Detenido") } })
+        panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
         panel.addView(ScrollView(this).apply { addView(transcript) })
         for (lang in listOf("ES","EN")) {
             languageBar.addView(Button(this).apply {
@@ -74,7 +77,7 @@ class MainActivity : Activity() {
                     labels.forEach { (view, original) -> view.text = localized(original) }
                     val current = status.text.toString()
                     status.text = localized(dictionary.entries.firstOrNull { it.value == current }?.key ?: current)
-                    modeStatus.text = localized(mode) + if (mode == "Reunión") (if (english) ": integration pending" else ": integración pendiente") else ""
+                    modeStatus.text = localized(mode)
                 }
             })
         }
@@ -106,21 +109,22 @@ class MainActivity : Activity() {
         setContentView(welcome)
         fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); refreshVoices() }
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); meetingAudio.stop(); refreshVoices() }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = localized("Voz local no disponible") } }
         translation.prepare({ ready = true; status.text = localized("Modelos preparados") }, { status.text = it.message })
         start.setOnClickListener {
-            if (mode == "Reunión") { status.text = localized("Audio de reunión pendiente de integración"); return@setOnClickListener }
+
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
             if(!ready || voices.selectedItem == null) { status.text = localized("Modelos o voz no disponibles"); return@setOnClickListener }
             if(!speech.selectVoice(voices.selectedItem.toString())) return@setOnClickListener
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
+                if (mode == "Reunión" && !meetingAudio.start()) { status.text = if (english) "Connect a meeting audio device" else "Conecta un dispositivo de audio para reunión"; return@setOnClickListener }
                 active = true
                 speech.listen(source, { original, detected ->
-                    val target = if (mode == "Conversación") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
+                    val target = if (mode != "Discurso") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
                     val deliver: (String) -> Unit = { translated ->
                         if (active) {
                             val selected = voices.selectedItem?.toString()
@@ -138,5 +142,5 @@ class MainActivity : Activity() {
             } catch(e: Exception) { active = false; status.text = e.message }
         }
     }
-    override fun onDestroy() { active = false; speech.close(); translation.close(); super.onDestroy() }
+    override fun onDestroy() { active = false; meetingAudio.stop(); speech.close(); translation.close(); super.onDestroy() }
 }
