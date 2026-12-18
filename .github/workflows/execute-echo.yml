@@ -11,15 +11,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install numpy
+      - run: pip install numpy scipy
       - run: |
           PYTHONPATH=translator python - <<'PY'
           import numpy as np
-          from echo import EchoCanceller
+          from echo import EchoCanceller, PlaybackReference
           rng=np.random.default_rng(42)
           reference=rng.normal(0,.1,64000).astype(np.float32)
           echo=np.convolve(reference,np.r_[np.zeros(320),.6,.2])[:len(reference)]
           result=EchoCanceller().process(echo,reference)
           print('Echo reduction dB:',10*np.log10(np.mean(echo[-16000:]**2)/max(1e-12,np.mean(result[-16000:]**2))))
           assert np.mean(result[-16000:]**2)<np.mean(echo[-16000:]**2)
+          stream=PlaybackReference()
+          chunks=[]
+          for i in range(0,len(reference),320):
+              stream.push(reference[i:i+320],16000)
+              chunks.append(stream.filter(echo[i:i+320]))
+          output=np.concatenate(chunks)
+          reduction=10*np.log10(np.mean(echo[-16000:]**2)/max(1e-12,np.mean(output[-16000:]**2)))
+          print('Streaming echo reduction dB:',reduction)
+          assert reduction>0
           PY
