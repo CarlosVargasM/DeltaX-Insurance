@@ -30,7 +30,18 @@ class Routing:
                                  samplerate=self.rate, dtype="float32")
 
     def receive(self, wave, rate):
-        sd.play(np.asarray(wave, dtype=np.float32), int(rate), device=self.playback_device, blocking=True)
+        info = sd.query_devices(self.playback_device, "output")
+        target = int(info["default_samplerate"])
+        channels = min(2, int(info["max_output_channels"]))
+        audio = np.asarray(wave, dtype=np.float32).reshape(-1)
+        if int(rate) != target:
+            from scipy.signal import resample_poly
+            from math import gcd
+            g = gcd(int(rate), target)
+            audio = resample_poly(audio, target//g, int(rate)//g)
+        with sd.OutputStream(device=self.playback_device, samplerate=target,
+                             channels=channels, dtype="float32") as stream:
+            stream.write(np.repeat(np.clip(audio,-1,1)[:,None],channels,axis=1).astype(np.float32))
 
     def send(self, wave, rate):
         wave = np.asarray(wave, dtype=np.float32).reshape(-1)
