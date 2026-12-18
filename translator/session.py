@@ -1,0 +1,64 @@
+"""Automatic utterance translation with independent incoming/outgoing channels."""
+from threading import Event, Thread
+from queue import Queue, Empty
+
+class Session:
+    def __init__(self, outgoing, incoming, translation, voice, send_audio,
+                 receive_text, on_error):
+        self.outgoing = outgoing
+        self.incoming = incoming
+        self.translation = translation
+        self.voice = voice
+        self.send_audio = send_audio
+        self.receive_text = receive_text
+        self.on_error = on_error
+        self.stop_event = Event()
+        self.threads = []
+
+    def start(self, microphone, meeting_capture):
+        if self.threads:
+            raise RuntimeError("Session already started")
+        if microphone == meeting_capture:
+            raise ValueError("Use separate microphone and meeting capture devices")
+        self.stop_event.clear()
+        for recognizer, device, outgoing in (
+            (self.outgoing, microphone, True),
+            (self.incoming, meeting_capture, False)):
+            q = Queue()
+            self.threads.extend([
+                Thread(target=self._capture, args=(recognizer, device, q), daemon=True),
+                Thread(target=self._process, args=(q, outgoing), daemon=True)])
+        for thread in self.threads:
+            thread.start()
+
+    def _capture(self, recognizer, device, q):
+        try:
+            for result in recognizer.listen(input_device=device, stop=self.stop_event):
+                q.put(result)
+        except Exception as exc:
+            self.on_error(exc)
+            self.stop_event.set()
+
+    def _process(self, q, outgoing):
+        try:
+            while not self.stop_event.is_set():
+                try:
+                    text, language = q.get(timeout=0.1)
+                except Empty:
+                    continue
+                target = "en" if outgoing else "es"
+                translated = self.translation.translate(text, language, target)
+                if outgoing:
+                    wave, rate = self.voice.synthesize(translated, target)
+                    self.send_audio(wave, rate)
+                else:
+                    self.receive_text(text, translated)
+        except Exception as exc:
+            self.on_error(exc)
+            self.stop_event.set()
+
+    def stop(self):
+        self.stop_event.set()
+        for thread in self.threads:
+            thread.join()
+        self.threads.clear()
