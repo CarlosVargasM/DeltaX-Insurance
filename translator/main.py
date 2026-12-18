@@ -11,13 +11,13 @@ devices = endpoints()
 inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
 outputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["output"]}
 fields = []
-for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Salida traducida", outputs)]:
+for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Micrófono virtual de reunión", outputs), ("Auriculares / Bluetooth / USB", outputs)]:
     ttk.Label(root,text=label).pack()
     field = ttk.Combobox(root,values=list(options),state="readonly",width=75)
     field.pack()
     fields.append(field)
 ttk.Label(root,text="Voz").pack()
-speaker = ttk.Combobox(root,values=["Ryan","Aiden","Vivian","Serena","Dylan","Eric","Ono_Anna","Sohee","Uncle_Fu","Scottish Gentleman"],state="readonly")
+speaker = ttk.Combobox(root,values=["Ryan","Alba"],state="readonly")
 speaker.pack()
 speaker.set("Ryan")
 status = tk.StringVar(value="Preparado")
@@ -33,6 +33,7 @@ def start():
     global app
     try:
         args = (inputs[fields[0].get()],inputs[fields[1].get()],outputs[fields[2].get()],speaker.get())
+        playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
         return
@@ -41,7 +42,7 @@ def start():
         global app
         try:
             report("Cargando motores locales")
-            app = Application(*args,receive,report)
+            app = Application(*args,receive,report,playback_device=playback)
             app.start()
             report("Traducción activa")
         except Exception as exc:
