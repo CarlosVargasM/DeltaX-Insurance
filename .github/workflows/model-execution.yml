@@ -1,12 +1,15 @@
 name: Execute translator models
 on:
+  push:
+    paths:
+      - '.github/workflows/model-execution.yml'
   workflow_run:
     workflows: ["Download translator models"]
     types: [completed]
   workflow_dispatch:
 jobs:
   execute:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v5
@@ -41,8 +44,9 @@ jobs:
               segments, _ = whisper.transcribe('sample-'+lang+'.wav',language=lang)
               original = ' '.join(s.text for s in segments).strip()
               assert original
+              print('Recognition:', lang, original, flush=True)
               tokenizer = MarianTokenizer.from_pretrained(model(direction))
-              translator = MarianMTModel.from_pretrained(model(direction))
+              translator = MarianMTModel.from_pretrained(model(direction), weights_only=False)
               translated = tokenizer.decode(translator.generate(**tokenizer(original,return_tensors='pt'))[0],skip_special_tokens=True)
               assert translated
               print(direction, original, '=>', translated, flush=True)
