@@ -17,7 +17,7 @@ for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Mic
     field.pack()
     fields.append(field)
 ttk.Label(root,text="Voz").pack()
-speaker = ttk.Combobox(root,values=["Ryan","Alba"],state="readonly")
+speaker = ttk.Combobox(root,values=["Ryan","Alba","Qwen Ryan","Scottish Gentleman"],state="readonly")
 speaker.pack()
 speaker.set("Ryan")
 status = tk.StringVar(value="Preparado")
