@@ -1,0 +1,68 @@
+name: Execute replacement models
+on:
+  push:
+    paths: ['.github/workflows/execute-replacements.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: replacement-models
+          run-id: 50199103352
+          github-token: ${{ github.token }}
+          path: replacement
+      - uses: actions/download-artifact@v4
+        with:
+          name: model-recognition
+          run-id: 50197360731
+          github-token: ${{ github.token }}
+          path: recognition
+      - run: pip install argostranslate 'piper-tts>=1.3' faster-whisper soundfile
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng
+      - run: |
+          espeak-ng -v es -w es.wav "Buenos días. Estamos trabajando en la traducción de reuniones."
+          espeak-ng -v en -w en.wav "Good morning. We are working on meeting translation."
+          python -u - <<'PY'
+          from pathlib import Path
+          from time import perf_counter
+          from argostranslate import package, translate
+          from faster_whisper import WhisperModel
+          from piper import PiperVoice
+          import wave
+          for p in Path('replacement').rglob('*.argosmodel'):
+              package.install_from_path(p)
+          modelpath=next(Path('recognition').rglob('model.bin')).parent
+          whisper=WhisperModel(str(modelpath),device='cpu',compute_type='int8')
+          voices=list(Path('replacement').rglob('*.onnx'))
+          for source,target in [('es','en'),('en','es')]:
+              start=perf_counter()
+              segments,_=whisper.transcribe(source+'.wav',language=source)
+              original=' '.join(s.text for s in segments).strip()
+              assert original
+              recognized=perf_counter()
+              result=translate.translate(original,source,target)
+              assert result
+              translated=perf_counter()
+              print(source,original,'=>',result,'recognition seconds',recognized-start,'translation seconds',translated-recognized)
+              for p in voices:
+                  if not p.name.startswith(target+'_'): continue
+                  voice=PiperVoice.load(str(p),config_path=str(p)+'.json')
+                  t=perf_counter()
+                  with wave.open(p.stem+'.wav','wb') as out:
+                      voice.synthesize_wav(result,out)
+                  with wave.open(p.stem+'.wav','rb') as out:
+                      assert out.getnframes()>0
+                      print(p.stem,'synthesis seconds',perf_counter()-t,'audio seconds',out.getnframes()/out.getframerate())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replacement-inference-audio
+          path: '*-medium.wav'
