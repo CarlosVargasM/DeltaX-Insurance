@@ -7,6 +7,7 @@ from routing import endpoints
 root = tk.Tk()
 root.title("DeltaX Translator")
 root.geometry("440x760")
+root.minsize(360,600)
 root.configure(bg="#F8F8EE")
 style = ttk.Style(root)
 style.theme_use("clam")
@@ -21,7 +22,7 @@ tk.Label(root,text="DeltaX Translator",bg="#F8F8EE",fg="#25392C",font=("Segoe UI
 mode = tk.StringVar(value="Discurso")
 mode_status = tk.StringVar(value="Selecciona un modo")
 for name in ("Discurso", "Conversación", "Reunión"):
-    ttk.Button(root,text=name,command=lambda n=name: (mode.set(n),mode_status.set(n))).pack(fill="x",padx=24,pady=3)
+    ttk.Button(root,text=name,command=lambda n=name: (mode.set(n),mode_status.set(dictionary.get(n,n) if ui_language.get()=="EN" else n))).pack(fill="x",padx=24,pady=3)
 ttk.Label(root,textvariable=mode_status).pack()
 devices = endpoints()
 inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
@@ -97,8 +98,8 @@ def stop():
             root.after(0,lambda:start_button.config(state="normal"))
         Thread(target=worker,daemon=True).start()
 start_button = ttk.Button(root,text="Iniciar",command=start)
-start_button.pack(side="left")
-ttk.Button(root,text="Detener",command=stop).pack(side="left")
+start_button.pack(side="left",fill="x",expand=True,padx=12,pady=12)
+ttk.Button(root,text="Detener",command=stop).pack(side="left",fill="x",expand=True,padx=12,pady=12)
 # Interface language is independent of translation direction.
 ui_language = tk.StringVar(value="ES")
 dictionary = {"Discurso":"Speech","Conversación":"Conversation","Reunión":"Meeting","Micrófono":"Microphone","Audio reunión":"Meeting audio","Micrófono virtual de reunión":"Virtual meeting microphone","Auriculares / Bluetooth / USB":"Headphones / Bluetooth / USB","Voz":"Voice","Iniciar":"Start","Detener":"Stop","Preparado":"Ready","Discurso y Conversación: integración pendiente":"Select a mode","Modo pendiente de integración":"Mode integration pending","Selecciona los dispositivos de audio":"Select audio devices","Cargando motores locales":"Loading local engines","Traducción activa":"Translation active","Detenido":"Stopped"}
