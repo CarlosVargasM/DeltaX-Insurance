@@ -17,6 +17,29 @@ class MainActivity : Activity() {
     private lateinit var direction: Spinner
     private lateinit var transcript: TextView
     private lateinit var meetingAudio: MeetingAudio
+    private var uiLanguage = 0
+    private val dictionary = listOf(
+        listOf("Discurso", "Speech", "Rimay", "Tajtul", "Diskou"),
+        listOf("Conversación", "Conversation", "Rimanakuy", "Mujmusta", "Konvèsasyon"),
+        listOf("Reunión", "Meeting", "Tantanakuy", "Nechikulis", "Reyinyon"),
+        listOf("Iniciar", "Start", "Qallariy", "Pewa", "Kòmanse"),
+        listOf("Detener", "Stop", "Sayachiy", "Muketza", "Kanpe"),
+        listOf("Preparando modelos locales", "Preparing local models", "Modelokuna wakichichkan", "Tiksejselia modelos", "Ap prepare modèl lokal yo"),
+        listOf("Modelos preparados", "Models ready", "Modelokuna wakichisqa", "Modelos listuj", "Modèl yo pare"),
+        listOf("Escuchando", "Listening", "Uyarichkan", "Takaki", "Ap koute"),
+        listOf("Detenido", "Stopped", "Sayachisqa", "Muketza", "Kanpe"),
+        listOf("Voz local no disponible", "Local voice unavailable", "Kunkan mana kanchu", "Inte kan taketzalis", "Vwa lokal pa disponib"),
+        listOf("HABLA.\nCOMUNICA.\nCONECTA.", "SPEAK.\nCOMMUNICATE.\nCONNECT.", "RIMAY.\nRIMANAKUY.\nTINKUY.", "TAKETZA.\nMUJMUSTA.\nMUSEPANU.", "PALE.\nKOMINIKE.\nKONEKTE."),
+        listOf("Comenzar  →", "Begin  →", "Qallariy  →", "Pewa  →", "Kòmanse  →"),
+        listOf("Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones.", "Communicate in your language. Listen and translate conversations, speeches and meetings.", "Simiypi rimay. Rimanakuykunata, rimaykunata, tantanakuykunata uyariy, tikray.", "Xitaketza ipan mutajtaketzalis. Xikaki wan xikpataka ne tajtul.", "Kominike nan lang ou. Koute epi tradui konvèsasyon, diskou ak reyinyon."),
+        listOf("Español · English · Traducción por voz", "Spanish · English · Voice translation", "Kastilla simi · Inlis simi · Kunkawan tikray", "Kastiyan · Ingles · Tajtul pataka", "Panyòl · Anglè · Tradiksyon vwa"),
+        listOf("Conecta un dispositivo de audio para reunión", "Connect a meeting audio device", "Tantanakuypaq uyariy llamkanata tinkichiy", "Xiksepanua se audio pal nechikulis", "Konekte yon aparèy odyo pou reyinyon"),
+        listOf("Permiso de micrófono denegado", "Microphone permission denied", "Mikrufunupaq saqiy mana qusqachu", "Inte tikpia permiso pal mikrofono", "Pèmisyon mikwofòn refize"),
+        listOf("Error modelos", "Model error", "Modelokunapa pantaynin", "Modelos pal tech", "Erè modèl"),
+        listOf("Pulsa Iniciar para reintentar.", "Press Start to retry.", "Qallariy ñitiy yapamanta.", "Xikpachua Pewa", "Peze Kòmanse pou eseye ankò."),
+        listOf("Reconocimiento", "Recognition", "Riqsiy", "Ishmati", "Rekonesans")
+    )
+    private fun localized(s: String): String = dictionary.firstOrNull { it.contains(s) }?.get(uiLanguage) ?: s
     private var ready = false
     private var active = false
     private var requested = false
@@ -25,7 +48,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) pendingStart?.invoke()
-        else if (requestCode == 1) status.text = "Permiso de micrófono denegado"
+        else if (requestCode == 1) status.text = localized("Permiso de micrófono denegado")
     }
     private fun color(hex: String) = Color.parseColor(hex)
     private fun styleButton(button: Button) {
@@ -51,10 +74,7 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#F8F8EE")) }
         setContentView(panel)
         panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#25392C")) })
-        var english = false
         val labels = mutableListOf<Pair<TextView,String>>()
-        val dictionary = mapOf("Discurso" to "Speech", "Conversación" to "Conversation", "Reunión" to "Meeting", "Iniciar" to "Start", "Detener" to "Stop", "Preparando modelos locales" to "Preparing local models", "Modelos preparados" to "Models ready", "Escuchando" to "Listening", "Detenido" to "Stopped", "Audio de reunión pendiente de integración" to "Meeting audio integration pending", "Modelos o voz no disponibles" to "Models or voice unavailable", "Voz local no disponible" to "Local voice unavailable")
-        fun localized(s: String) = if (english) dictionary[s] ?: s else s
         val languageBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.END }
         panel.addView(languageBar, 0)
         var mode = "Discurso"
@@ -84,16 +104,16 @@ class MainActivity : Activity() {
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
         panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
         panel.addView(ScrollView(this).apply { addView(transcript) }, LinearLayout.LayoutParams(-1,0,1f))
-        for (lang in listOf("ES","EN")) {
+        for (lang in listOf("ES","EN","QU","NA","HT")) {
             languageBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
-                layoutParams = LinearLayout.LayoutParams(-2,-2)
+                layoutParams = LinearLayout.LayoutParams(0,-2,1f); minWidth = 0; minimumWidth = 0; setPadding(0,0,0,0)
                 setOnClickListener {
-                    english = lang == "EN"
+                    uiLanguage = listOf("ES","EN","QU","NA","HT").indexOf(lang)
                     labels.forEach { (view, original) -> view.text = localized(original) }
                     val current = status.text.toString()
-                    status.text = localized(dictionary.entries.firstOrNull { it.value == current }?.key ?: current)
+                    status.text = localized(current)
                     modeStatus.text = localized(mode)
                 }
             })
@@ -104,7 +124,7 @@ class MainActivity : Activity() {
             setPadding(32,32,32,32)
             setBackgroundColor(color("#F8F8EE"))
         }
-        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; letterSpacing = 0.12f; textSize = 16f; setTextColor(color("#25392C")) }, LinearLayout.LayoutParams(0,-2,1f)) }
+        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; visibility = View.GONE; letterSpacing = 0.12f; textSize = 16f; setTextColor(color("#25392C")) }, LinearLayout.LayoutParams(0,-2,1f)) }
         welcome.addView(welcomeBar, LinearLayout.LayoutParams(-1,-2))
         welcome.addView(TextView(this).apply { text = "DeltaX"; textSize = 48f; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")) })
         welcome.addView(TextView(this).apply { text = "Agtech · Carbon Credits · Green Finance"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")) })
@@ -116,18 +136,18 @@ class MainActivity : Activity() {
         val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); setOnClickListener { setContentView(panel) } }
         welcome.addView(begin, LinearLayout.LayoutParams(-1,-2))
         val footer = TextView(this).apply { text = "Español · English · Traducción por voz"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")); setPadding(0,12,0,12) }; welcome.addView(footer)
-        for (lang in listOf("ES","EN")) {
+        for (lang in listOf("ES","EN","QU","NA","HT")) {
             welcomeBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
-                layoutParams = LinearLayout.LayoutParams(-2,-2)
+                layoutParams = LinearLayout.LayoutParams(0,-2,1f); minWidth = 0; minimumWidth = 0; setPadding(0,0,0,0)
                 setOnClickListener {
-                    languageBar.getChildAt(if (lang == "ES") 0 else 1).performClick()
-                    for (i in 1..2) { val b = welcomeBar.getChildAt(i) as? Button ?: continue; b.alpha = if (b.text == lang) 1f else 0.65f }
-                    headline.text = if (english) "SPEAK.\nCOMMUNICATE.\nCONNECT." else "HABLA.\nCOMUNICA.\nCONECTA."
-                    begin.text = if (english) "Begin  →" else "Comenzar  →"
-                    description.text = if (english) "Communicate in your language. Listen and translate conversations, speeches and meetings." else "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."
-                    footer.text = if (english) "Spanish · English · Voice translation" else "Español · English · Traducción por voz"
+                    languageBar.getChildAt(listOf("ES","EN","QU","NA","HT").indexOf(lang)).performClick()
+                    for (i in 1..5) { val b = welcomeBar.getChildAt(i) as? Button ?: continue; b.alpha = if (b.text == lang) 1f else 0.65f }
+                    headline.text = localized("HABLA.\nCOMUNICA.\nCONECTA.")
+                    begin.text = localized("Comenzar  →")
+                    description.text = localized("Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones.")
+                    footer.text = localized("Español · English · Traducción por voz")
                 }
             })
         }
@@ -143,7 +163,7 @@ class MainActivity : Activity() {
             if (preparing) return
             preparing = true
             status.text = localized("Preparando modelos locales")
-            translation.prepare({ preparing = false; ready = true; status.text = localized("Modelos preparados"); if(requested) start.performClick() }, { preparing = false; requested = false; status.text = "Error modelos: "+it.message+". Pulsa Iniciar para reintentar." })
+            translation.prepare({ preparing = false; ready = true; status.text = localized("Modelos preparados"); if(requested) start.performClick() }, { preparing = false; requested = false; status.text = localized("Error modelos")+": "+it.message+". "+localized("Pulsa Iniciar para reintentar.") })
         }
         prepareModels()
         pendingStart = { start.performClick() }
@@ -157,7 +177,7 @@ class MainActivity : Activity() {
             voices.selectedItem?.toString()?.let { speech.selectVoice(it) }
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
-                if (mode == "Reunión" && !meetingAudio.start()) { status.text = if (english) "Connect a meeting audio device" else "Conecta un dispositivo de audio para reunión"; return@setOnClickListener }
+                if (mode == "Reunión" && !meetingAudio.start()) { status.text = localized("Conecta un dispositivo de audio para reunión"); return@setOnClickListener }
                 active = true
                 val currentSession = ++sessionId
                 speech.listen(source, { original, detected ->
@@ -174,7 +194,7 @@ class MainActivity : Activity() {
                         }
                     }
                     if (detected == target) deliver(original) else translation.translate(original,detected,deliver,{ status.text = it.message })
-                }, { active = false; status.text = "Reconocimiento: "+it })
+                }, { active = false; status.text = localized("Reconocimiento")+": "+it })
                 status.text = localized("Escuchando")
             } catch(e: Exception) { active = false; status.text = e.message }
         }
