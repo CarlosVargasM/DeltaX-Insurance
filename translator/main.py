@@ -42,7 +42,7 @@ log = tk.Text(root,height=9,bg="#F1F2E8",fg="#25392C",insertbackground="#25392C"
 log.pack(fill="both",expand=True)
 app = None
 def report(text):
-    root.after(0,lambda: status.set(str(text)))
+    root.after(0,lambda: status.set(dictionary.get(str(text),str(text)) if ui_language.get()=="EN" else str(text)))
 def receive(original,translated):
     root.after(0,lambda: log.insert("end",translated+"\n"))
 def start():
@@ -78,4 +78,21 @@ def stop():
 start_button = ttk.Button(root,text="Iniciar",command=start)
 start_button.pack(side="left")
 ttk.Button(root,text="Detener",command=stop).pack(side="left")
+# Interface language is independent of translation direction.
+ui_language = tk.StringVar(value="ES")
+dictionary = {"Discurso":"Speech","Conversación":"Conversation","Reunión":"Meeting","Micrófono":"Microphone","Audio reunión":"Meeting audio","Micrófono virtual de reunión":"Virtual meeting microphone","Auriculares / Bluetooth / USB":"Headphones / Bluetooth / USB","Voz":"Voice","Iniciar":"Start","Detener":"Stop","Preparado":"Ready","Discurso y Conversación: integración pendiente":"Speech and Conversation: integration pending","Modo pendiente de integración":"Mode integration pending","Selecciona los dispositivos de audio":"Select audio devices","Cargando motores locales":"Loading local engines","Traducción activa":"Translation active","Detenido":"Stopped"}
+labels = [(widget,widget.cget("text")) for widget in root.winfo_children() if isinstance(widget,(ttk.Label,ttk.Button)) and not (isinstance(widget,ttk.Label) and widget.cget("textvariable"))]
+def change_language(lang):
+    ui_language.set(lang)
+    for widget, original in labels:
+        widget.configure(text=dictionary.get(original,original) if lang=="EN" else original)
+    for variable in (status,mode_status):
+        current=variable.get()
+        reverse={v:k for k,v in dictionary.items()}
+        original=reverse.get(current,current)
+        variable.set(dictionary.get(original,original) if lang=="EN" else original)
+bar=ttk.Frame(root)
+bar.pack(before=root.winfo_children()[0],fill="x",padx=24)
+for lang in ("EN","ES"):
+    ttk.Button(bar,text=lang,command=lambda l=lang:change_language(l)).pack(side="right")
 root.mainloop()
