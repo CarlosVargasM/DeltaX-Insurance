@@ -7,6 +7,7 @@ from faster_whisper import WhisperModel
 class Recognition:
     def __init__(self, language=None, device="cpu", model=None):
         self.language = language
+        self.audio_filter = None
         self.model = model or WhisperModel("small", device=device, compute_type="int8")
 
     def transcribe(self, audio):
@@ -28,6 +29,8 @@ class Recognition:
                     frame = frames.get(timeout=0.1)
                 except queue.Empty:
                     continue
+                if self.audio_filter is not None:
+                    frame = self.audio_filter(frame)
                 voiced = np.sqrt(np.mean(frame ** 2)) >= sensitivity
                 if voiced:
                     active.append(frame)
