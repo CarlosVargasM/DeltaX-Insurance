@@ -9,16 +9,16 @@ from performance import Metrics, MeasuredTranslation, MeasuredVoice, MeasuredRou
 class Application:
     def __init__(self, microphone, meeting_capture, virtual_output,
                  speaker, receive_text, on_error,
-                 device="cpu", receive_audio=None):
+                 device="cpu", receive_audio=None, playback_device=None):
         self.metrics = Metrics()
         outgoing = Recognition(language="es", device=device)
-        incoming = Recognition(language="en", device=device)
+        incoming = Recognition(language="en", device=device, model=outgoing.model)
         translation = MeasuredTranslation(Translation(device), self.metrics)
         translation.warmup()
         voice = SelectedVoice(device)
         voice.select(speaker)
         self.voice = voice
-        routing = Routing(microphone, meeting_capture, virtual_output)
+        routing = Routing(microphone, meeting_capture, virtual_output, playback_device)
         self.session = Session(outgoing, incoming, translation,
             MeasuredVoice(voice, self.metrics),
             MeasuredRouting(routing, self.metrics).send,
