@@ -13,7 +13,9 @@ class Recognition:
     def transcribe(self, audio):
         segments, info = self.model.transcribe(
             np.asarray(audio, dtype=np.float32).reshape(-1),
-            language=self.language, vad_filter=True)
+            language=self.language, vad_filter=True,
+            multilingual=self.language is None,
+            condition_on_previous_text=False)
         return " ".join(s.text.strip() for s in segments).strip(), info.language
 
     def listen(self, input_device=None, stop=None, silence_seconds=0.6, sensitivity=0.008):
