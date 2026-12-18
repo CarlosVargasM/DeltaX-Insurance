@@ -10,6 +10,7 @@ jobs:
   execute:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -34,7 +35,13 @@ jobs:
           from pathlib import Path
           from time import perf_counter
           from argostranslate import package
-          import ctranslate2, sentencepiece
+          import sys
+          sys.path.insert(0,'translator')
+          from translation import Translation
+          from session import Session
+          from queue import Queue
+          import soundfile as sf
+          import numpy as np
           from faster_whisper import WhisperModel
           from piper import PiperVoice
           import wave
@@ -50,11 +57,7 @@ jobs:
               assert original
               recognized=perf_counter()
               print('Recognition:',source,original,flush=True)
-              p=next(p for p in package.get_installed_packages() if p.from_code==source and p.to_code==target)
-              root=Path(p.package_path)
-              sp=p.tokenizer
-              engine=ctranslate2.Translator(str(root/'model'),device='cpu',compute_type='int8')
-              result=sp.decode(engine.translate_batch([sp.encode(original)])[0].hypotheses[0])
+              result=Translation().translate(original,source,target)
               assert result
               translated=perf_counter()
               print(source,original,'=>',result,'recognition seconds',recognized-start,'translation seconds',translated-recognized)
@@ -67,8 +70,29 @@ jobs:
                   with wave.open(p.stem+'.wav','rb') as out:
                       assert out.getnframes()>0
                       print(p.stem,'synthesis seconds',perf_counter()-t,'audio seconds',out.getnframes()/out.getframerate())
+          class LocalVoice:
+              def synthesize(self,text,language):
+                  p=next(p for p in voices if p.name.startswith(language+'_'))
+                  v=PiperVoice.load(str(p),config_path=str(p)+'.json')
+                  chunks=list(v.synthesize(text))
+                  return np.concatenate([c.audio_float_array for c in chunks]),chunks[0].sample_rate
+          from threading import Thread
+          for source,target in [('es','en'),('en','es')]:
+              segments,_=whisper.transcribe(source+'.wav',language=source)
+              q=Queue()
+              q.put((' '.join(s.text for s in segments).strip(),source))
+              errors=[]
+              def output(audio,rate):
+                  sf.write('session-'+target+'.wav',audio,rate)
+                  session.stop_event.set()
+              session=Session(None,None,Translation(),LocalVoice(),output,lambda a,b: print(a,b,flush=True),errors.append,receive_audio=output)
+              session._process(q,source=='es')
+              assert not errors,errors
+              assert Path('session-'+target+'.wav').stat().st_size>44
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: replacement-inference-audio
-          path: '*-medium.wav'
+          path: |
+            *-medium.wav
+            session-*.wav
