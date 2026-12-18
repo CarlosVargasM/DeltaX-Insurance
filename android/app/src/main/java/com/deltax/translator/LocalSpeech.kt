@@ -26,7 +26,7 @@ class LocalSpeech(private val context: Context) {
         return engine.setVoice(voice) == TextToSpeech.SUCCESS
     }
     fun speak(text: String): Int = tts?.speak(text, TextToSpeech.QUEUE_ADD, null, java.util.UUID.randomUUID().toString()) ?: TextToSpeech.ERROR
-    fun listen(language: String, result: (String) -> Unit, error: (Int) -> Unit) {
+    fun listen(language: String, result: (String, String) -> Unit, error: (Int) -> Unit) {
         check(Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { "On-device recognition unavailable" }
         stop()
         val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -41,13 +41,22 @@ class LocalSpeech(private val context: Context) {
                 putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf("es-ES", "en-US"))
             }
         }
+        var detected = language
         running = true
         engine.setRecognitionListener(object : RecognitionListener {
+            override fun onLanguageDetection(results: Bundle) {
+                val lang = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.substringBefore('-')
+                if (lang == "es" || lang == "en") detected = lang
+            }
             override fun onResults(bundle: Bundle?) {
-                bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(result)
+                bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { result(it, detected) }
                 if (running) engine.startListening(intent)
             }
-            override fun onError(code: Int) { running = false; error(code) }
+            override fun onError(code: Int) {
+                if (!running) return
+                if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) engine.startListening(intent)
+                else { running = false; error(code) }
+            }
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
