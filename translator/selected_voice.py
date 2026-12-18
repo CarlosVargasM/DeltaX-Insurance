@@ -22,7 +22,9 @@ class SelectedVoice:
         return list(self.model.get_supported_speakers()) + ['Scottish Gentleman']
 
     def select(self, speaker):
-        if speaker not in self.voices():
+        available = {name.casefold(): name for name in self.voices()}
+        speaker = available.get(speaker.casefold())
+        if speaker is None:
             raise ValueError("Unknown voice")
         with self.lock:
             self.speaker = speaker
