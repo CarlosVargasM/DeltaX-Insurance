@@ -27,13 +27,13 @@ class LocalSpeech(private val context: Context) {
     }
     fun speak(text: String): Int = tts?.speak(text, TextToSpeech.QUEUE_ADD, null, java.util.UUID.randomUUID().toString()) ?: TextToSpeech.ERROR
     fun listen(language: String, result: (String, String) -> Unit, error: (Int) -> Unit) {
-        check(Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { "On-device recognition unavailable" }
+        check(SpeechRecognizer.isRecognitionAvailable(context) || (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))) { "Instala un servicio de reconocimiento de voz compatible" }
         stop()
-        val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        val engine = if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = engine
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if(language == "es") "es-ES" else "en-US")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             if (Build.VERSION.SDK_INT >= 34) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
