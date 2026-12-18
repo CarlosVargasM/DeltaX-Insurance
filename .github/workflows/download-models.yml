@@ -1,0 +1,37 @@
+name: Download translator models
+on:
+  push:
+    paths:
+      - '.github/workflows/download-models.yml'
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: recognition
+            model: Systran/faster-whisper-small
+          - name: es-en
+            model: Helsinki-NLP/opus-mt-es-en
+          - name: en-es
+            model: Helsinki-NLP/opus-mt-en-es
+          - name: custom-voice
+            model: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+          - name: voice-design
+            model: Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install huggingface_hub
+      - run: hf download "${{ matrix.model }}" --local-dir models
+      - run: du -sh models && find models -type f -not -path '*/.cache/*' -exec sha256sum {} + > model-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-${{ matrix.name }}
+          path: |
+            models/
+            model-sha256.txt
+          compression-level: 0
