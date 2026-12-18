@@ -1,5 +1,7 @@
 """Local microphone capture and automatic speech segmentation."""
 import queue
+from math import gcd
+from scipy.signal import resample_poly
 import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
@@ -20,17 +22,21 @@ class Recognition:
 
     def listen(self, input_device=None, stop=None, silence_seconds=0.6, sensitivity=0.008):
         frames = queue.Queue()
+        rate = int(sd.query_devices(input_device, 'input')['default_samplerate'])
+        divisor = gcd(rate, 16000)
         def callback(indata, count, timing, status):
             frames.put(indata[:, 0].copy())
         active = []
         quiet = 0
-        with sd.InputStream(device=input_device, samplerate=16000, channels=1,
-                            dtype="float32", blocksize=320, callback=callback):
+        with sd.InputStream(device=input_device, samplerate=rate, channels=1,
+                            dtype="float32", blocksize=max(1, rate // 50), callback=callback):
             while stop is None or not stop.is_set():
                 try:
                     frame = frames.get(timeout=0.1)
                 except queue.Empty:
                     continue
+                if rate != 16000:
+                    frame = resample_poly(frame, 16000 // divisor, rate // divisor).astype(np.float32)
                 if self.audio_filter is not None:
                     frame = self.audio_filter(frame)
                 voiced = np.sqrt(np.mean(frame ** 2)) >= sensitivity
