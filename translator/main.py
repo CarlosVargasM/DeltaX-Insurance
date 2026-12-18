@@ -27,20 +27,39 @@ devices = endpoints()
 inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
 outputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["output"]}
 fields = []
+field_labels = []
 for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Micrófono virtual de reunión", outputs), ("Auriculares / Bluetooth / USB", outputs)]:
-    ttk.Label(root,text=label).pack()
+    caption = ttk.Label(root,text=label)
+    caption.pack()
+    field_labels.append(caption)
     field = ttk.Combobox(root,values=list(options),state="readonly",width=38)
     field.pack()
     fields.append(field)
-tttk.Label(root,text="Voz").pack()
+    if options: field.current(0)
+voice_label = ttk.Label(root,text="Voz")
+voice_label.pack()
 speaker = ttk.Combobox(root,values=["Ryan","Alba","Qwen Ryan","Scottish Gentleman"],state="readonly")
 speaker.pack()
 speaker.set("Ryan")
 target = ttk.Combobox(root,values=["English","Español"],state="readonly")
 target.set("English")
 target.pack()
+def refresh_mode(*_):
+    meeting = mode.get() == "Reunión"
+    for i in (1,2):
+        if meeting:
+            field_labels[i].pack(before=field_labels[3])
+            fields[i].pack(before=field_labels[3])
+        else:
+            field_labels[i].pack_forget()
+            fields[i].pack_forget()
+    if mode.get() == "Discurso": target.pack(before=status_label)
+    else: target.pack_forget()
 status = tk.StringVar(value="Preparado")
-ttk.Label(root,textvariable=status).pack()
+status_label = ttk.Label(root,textvariable=status)
+status_label.pack()
+mode.trace_add("write",refresh_mode)
+refresh_mode()
 log = tk.Text(root,height=9,bg="#F1F2E8",fg="#25392C",insertbackground="#25392C",highlightbackground="#426B46",highlightthickness=1,font=("Segoe UI",12))
 log.pack(fill="both",expand=True)
 app = None
