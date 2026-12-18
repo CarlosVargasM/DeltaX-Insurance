@@ -12,8 +12,8 @@ class Application:
                  speaker, receive_text, on_error,
                  device="cpu", receive_audio=None, playback_device=None):
         self.metrics = Metrics()
-        outgoing = Recognition(language="es", device=device)
-        incoming = Recognition(language="en", device=device, model=outgoing.model)
+        outgoing = Recognition(language=None, device=device)
+        incoming = Recognition(language=None, device=device, model=outgoing.model)
         translation = MeasuredTranslation(Translation(device), self.metrics)
         translation.warmup()
         voice = SelectedVoice(device)
