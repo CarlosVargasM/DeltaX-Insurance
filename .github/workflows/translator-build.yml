@@ -17,6 +17,13 @@ jobs:
       - run: pip install -r translator/requirements.txt scipy
       - run: python -m compileall -q translator
       - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
+      - run: pip install pyinstaller
+      - run: pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-Windows
+          path: dist/DeltaX-Translator/
+          if-no-files-found: error
   android:
     runs-on: ubuntu-latest
     steps:
@@ -28,4 +35,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle -p android :app:compileDebugKotlin :app:testDebugUnitTest
+      - run: gradle -p android :app:assembleDebug :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-Android
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
