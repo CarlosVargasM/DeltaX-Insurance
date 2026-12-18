@@ -65,6 +65,8 @@ class MainActivity : Activity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        actionBar?.hide()
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(true)
         window.statusBarColor = color("#F8F8EE")
         window.navigationBarColor = color("#F8F8EE")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -92,7 +94,7 @@ class MainActivity : Activity() {
                     mode = name
                     modeStatus.text = localized(name)
                     status.text = localized("Detenido")
-                    direction.visibility = if (mode == "Discurso") View.VISIBLE else View.GONE
+                    direction.visibility = View.VISIBLE
                 }
             })
         }
@@ -120,15 +122,15 @@ class MainActivity : Activity() {
         }
         val welcome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(32,32,32,32)
+            gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(16,16,16,16)
             setBackgroundColor(color("#F8F8EE"))
         }
         val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; visibility = View.GONE; letterSpacing = 0.12f; textSize = 16f; setTextColor(color("#25392C")) }, LinearLayout.LayoutParams(0,-2,1f)) }
         welcome.addView(welcomeBar, LinearLayout.LayoutParams(-1,-2))
         welcome.addView(TextView(this).apply { text = "DeltaX"; textSize = 48f; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")) })
         welcome.addView(TextView(this).apply { text = "Agtech · Carbon Credits · Green Finance"; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")) })
-        val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 34f; typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")); setPadding(0,64,0,64) }
+        val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 28f; typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#25392C")); setPadding(0,24,0,24) }
         welcome.addView(headline)
         val description = TextView(this).apply { text = "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."; textSize = 18f; gravity = android.view.Gravity.CENTER; setTextColor(color("#526354")); setPadding(0,0,0,24) }
         welcome.addView(description)
@@ -151,7 +153,7 @@ class MainActivity : Activity() {
                 }
             })
         }
-        setContentView(welcome)
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(welcome) })
         fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); refreshVoices() }
