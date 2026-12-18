@@ -60,7 +60,7 @@ jobs:
               assert original
               recognized=perf_counter()
               print('Recognition:',source,original,flush=True)
-              result=Translation().translate(original,source,target)
+              result=Translation(backend='argos').translate(original,source,target)
               assert result
               translated=perf_counter()
               print(source,original,'=>',result,'recognition seconds',recognized-start,'translation seconds',translated-recognized)
@@ -90,7 +90,7 @@ jobs:
               def output(audio,rate):
                   sf.write('session-'+target+'.wav',audio,rate)
                   session.stop_event.set()
-              session=Session(None,None,Translation(),LocalVoice(),output,lambda a,b: print(a,b,flush=True),errors.append,receive_audio=output)
+              session=Session(None,None,Translation(backend='argos'),LocalVoice(),output,lambda a,b: print(a,b,flush=True),errors.append,receive_audio=output)
               session._process(q,source=='es')
               assert not errors,errors
               assert Path('session-'+target+'.wav').stat().st_size>44
@@ -102,7 +102,7 @@ jobs:
               def output(audio,rate):
                   sf.write(mode+'-'+source+'.wav',audio,rate)
                   session.stop_event.set()
-              session=Session(None,None,Translation(),LocalVoice(),output,lambda a,b: print(mode,a,b,flush=True),errors.append,target_language='auto' if mode=='conversation' else target)
+              session=Session(None,None,Translation(backend='argos'),LocalVoice(),output,lambda a,b: print(mode,a,b,flush=True),errors.append,target_language='auto' if mode=='conversation' else target)
               session._process(q,True)
               assert not errors,errors
               assert Path(mode+'-'+source+'.wav').stat().st_size>44
