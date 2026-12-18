@@ -94,6 +94,18 @@ jobs:
               session._process(q,source=='es')
               assert not errors,errors
               assert Path('session-'+target+'.wav').stat().st_size>44
+          for mode,source,target in [('speech','es','en'),('speech','en','es'),('conversation','es','en'),('conversation','en','es')]:
+              segments,_=whisper.transcribe(source+'.wav',language=None)
+              q=Queue()
+              q.put((' '.join(s.text for s in segments).strip(),source))
+              errors=[]
+              def output(audio,rate):
+                  sf.write(mode+'-'+source+'.wav',audio,rate)
+                  session.stop_event.set()
+              session=Session(None,None,Translation(),LocalVoice(),output,lambda a,b: print(mode,a,b,flush=True),errors.append,target_language='auto' if mode=='conversation' else target)
+              session._process(q,True)
+              assert not errors,errors
+              assert Path(mode+'-'+source+'.wav').stat().st_size>44
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -101,3 +113,5 @@ jobs:
           path: |
             *-medium.wav
             session-*.wav
+            speech-*.wav
+            conversation-*.wav
