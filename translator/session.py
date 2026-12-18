@@ -6,7 +6,8 @@ from threading import RLock
 
 class Session:
     def __init__(self, outgoing, incoming, translation, voice, send_audio,
-                 receive_text, on_error, receive_audio=None):
+                 receive_text, on_error, receive_audio=None, target_language=None):
+        self.target_language = target_language
         self.outgoing = outgoing
         self.incoming = incoming
         self.translation = translation
@@ -23,12 +24,14 @@ class Session:
     def start(self, microphone, meeting_capture):
         if self.threads:
             raise RuntimeError("Session already started")
-        if microphone == meeting_capture:
+        if self.incoming is not None and microphone == meeting_capture:
             raise ValueError("Use separate microphone and meeting capture devices")
         self.stop_event.clear()
         for recognizer, device, outgoing in (
             (self.outgoing, microphone, True),
             (self.incoming, meeting_capture, False)):
+            if recognizer is None:
+                continue
             q = Queue()
             self.threads.extend([
                 Thread(target=self._capture, args=(recognizer, device, q), daemon=True),
@@ -51,11 +54,10 @@ class Session:
                     text, language = q.get(timeout=0.1)
                 except Empty:
                     continue
-                target = "en" if outgoing else "es"
-                # Opposite-language playback must not be translated back.
-                if language.split("-")[0] == target:
-                    continue
-                translated = self.translation.translate(text, language, target)
+                target = self.target_language or ("en" if outgoing else "es")
+                if self.target_language == "auto":
+                    target = "es" if language.split("-")[0] == "en" else "en"
+                translated = text if language.split("-")[0] == target else self.translation.translate(text, language, target)
                 self.receive_text(text, translated)
                 wave, rate = self.voice.synthesize(translated, target)
                 if outgoing:
