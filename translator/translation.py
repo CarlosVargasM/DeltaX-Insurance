@@ -1,6 +1,8 @@
 """Local bidirectional translation using Argos/CTranslate2."""
 from threading import RLock
-from argostranslate import package, translate
+from argostranslate import package
+import ctranslate2
+from pathlib import Path
 
 class Translation:
     def __init__(self, device="cpu"):
@@ -22,9 +24,10 @@ class Translation:
                     package.update_package_index()
                     p = next(p for p in package.get_available_packages() if p.from_code == source and p.to_code == target)
                     package.install_from_path(p.download())
-                languages = {l.code:l for l in translate.get_installed_languages()}
-                self.models[pair] = languages[source].get_translation(languages[target])
-            return self.models[pair].translate(text)
+                p = next(p for p in package.get_installed_packages() if p.from_code == source and p.to_code == target)
+                self.models[pair] = (p.tokenizer, ctranslate2.Translator(str(Path(p.package_path)/'model'), device='cpu', compute_type='int8'))
+            tokenizer, engine = self.models[pair]
+            return tokenizer.decode(engine.translate_batch([tokenizer.encode(text)])[0].hypotheses[0])
 
     def translate_recognition(self, result):
         text, language = result
