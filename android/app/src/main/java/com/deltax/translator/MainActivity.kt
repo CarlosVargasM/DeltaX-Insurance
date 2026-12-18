@@ -119,8 +119,20 @@ class MainActivity : Activity() {
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
                 active = true
-                speech.listen(source, { original ->
-                    translation.translate(original,source,{ translated -> if(active) { transcript.append(original+"\n"+translated+"\n\n"); speech.speak(translated) } },{ status.text = it.message })
+                speech.listen(source, { original, detected ->
+                    val target = if (mode == "Conversación") (if (detected == "es") "en" else "es") else (if (source == "es") "en" else "es")
+                    val deliver: (String) -> Unit = { translated ->
+                        if (active) {
+                            val selected = voices.selectedItem?.toString()
+                            val available = speech.voices(target)
+                            val voice = if (selected in available) selected else available.firstOrNull()
+                            if (voice != null && speech.selectVoice(voice)) {
+                                transcript.append(original+"\n"+translated+"\n\n")
+                                speech.speak(translated)
+                            } else status.text = localized("Voz local no disponible")
+                        }
+                    }
+                    if (detected == target) deliver(original) else translation.translate(original,detected,deliver,{ status.text = it.message })
                 }, { active = false; status.text = "Reconocimiento: "+it })
                 status.text = localized("Escuchando")
             } catch(e: Exception) { active = false; status.text = e.message }
