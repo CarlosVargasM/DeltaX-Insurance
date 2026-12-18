@@ -7,6 +7,17 @@ from routing import endpoints
 root = tk.Tk()
 root.title("DeltaX Translator")
 root.geometry("760x480")
+root.configure(bg="#101820")
+style = ttk.Style(root)
+style.theme_use("clam")
+style.configure(".", background="#101820", foreground="#e4eef3", font=("Segoe UI", 12))
+style.configure("TButton", background="#263b4b", foreground="#ffffff", bordercolor="#81b0bc", padding=10)
+style.map("TButton", background=[("active","#426078")])
+style.configure("TCombobox", fieldbackground="#17232d", foreground="#e4eef3", arrowcolor="#e4eef3")
+style.map("TCombobox", fieldbackground=[("readonly","#17232d")], foreground=[("readonly","#e4eef3")])
+root.option_add("*TCombobox*Listbox.background", "#17232d")
+root.option_add("*TCombobox*Listbox.foreground", "#e4eef3")
+tk.Label(root,text="DeltaX Translator",bg="#101820",fg="#ffb44c",font=("Segoe UI",22,"bold")).pack(pady=12)
 devices = endpoints()
 inputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["input"]}
 outputs = {f'{d["id"]}: {d["name"]}':d["id"] for d in devices if d["output"]}
@@ -16,13 +27,13 @@ for label, options in [("Micrófono", inputs), ("Audio reunión", inputs), ("Mic
     field = ttk.Combobox(root,values=list(options),state="readonly",width=75)
     field.pack()
     fields.append(field)
-ttk.Label(root,text="Voz").pack()
+tttk.Label(root,text="Voz").pack()
 speaker = ttk.Combobox(root,values=["Ryan","Alba","Qwen Ryan","Scottish Gentleman"],state="readonly")
 speaker.pack()
 speaker.set("Ryan")
 status = tk.StringVar(value="Preparado")
 ttk.Label(root,textvariable=status).pack()
-log = tk.Text(root,height=9)
+log = tk.Text(root,height=9,bg="#17232d",fg="#e4eef3",insertbackground="#e4eef3",highlightbackground="#426078",highlightthickness=1,font=("Segoe UI",12))
 log.pack(fill="both",expand=True)
 app = None
 def report(text):
