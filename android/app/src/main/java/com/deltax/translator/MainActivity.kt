@@ -36,17 +36,24 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,24,24,24); setBackgroundColor(color("#F8F8EE")) }
         setContentView(panel)
         panel.addView(TextView(this).apply { text = "DeltaX Translator"; textSize = 28f; setTextColor(color("#25392C")) })
+        var english = false
+        val labels = mutableListOf<Pair<TextView,String>>()
+        val dictionary = mapOf("Discurso" to "Speech", "Conversación" to "Conversation", "Reunión" to "Meeting", "Iniciar" to "Start", "Detener" to "Stop", "Preparando modelos locales" to "Preparing local models", "Modelos preparados" to "Models ready", "Escuchando" to "Listening", "Detenido" to "Stopped", "Audio de reunión pendiente de integración" to "Meeting audio integration pending", "Modelos o voz no disponibles" to "Models or voice unavailable", "Voz local no disponible" to "Local voice unavailable")
+        fun localized(s: String) = if (english) dictionary[s] ?: s else s
+        val languageBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.END }
+        panel.addView(languageBar, 0)
         var mode = "Discurso"
         val modeStatus = TextView(this).apply { text = "Discurso"; setTextColor(color("#526354")) }
         for (name in listOf("Discurso", "Conversación", "Reunión")) {
             panel.addView(Button(this).apply {
                 text = name
+                labels.add(this to name)
                 styleButton(this)
                 setOnClickListener {
                     active = false
                     speech.stop()
                     mode = name
-                    modeStatus.text = name + if (name == "Reunión") ": integración pendiente" else ""
+                    modeStatus.text = localized(name) + if (name == "Reunión") (if (english) ": integration pending" else ": integración pendiente") else ""
                 }
             })
         }
@@ -55,20 +62,33 @@ class MainActivity : Activity() {
         direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
         transcript = TextView(this).apply { setTextColor(color("#25392C")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
-        val start = Button(this).apply { text = "Iniciar"; styleButton(this) }; panel.addView(start)
-        panel.addView(Button(this).apply { text = "Detener"; styleButton(this); setOnClickListener { active = false; speech.stop(); status.text = "Detenido" } })
+        val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
+        panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { active = false; speech.stop(); status.text = localized("Detenido") } })
         panel.addView(ScrollView(this).apply { addView(transcript) })
+        for (lang in listOf("ES","EN")) {
+            languageBar.addView(Button(this).apply {
+                text = lang
+                styleButton(this)
+                setOnClickListener {
+                    english = lang == "EN"
+                    labels.forEach { (view, original) -> view.text = localized(original) }
+                    val current = status.text.toString()
+                    status.text = localized(dictionary.entries.firstOrNull { it.value == current }?.key ?: current)
+                    modeStatus.text = localized(mode) + if (mode == "Reunión") (if (english) ": integration pending" else ": integración pendiente") else ""
+                }
+            })
+        }
         fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { active = false; speech.stop(); refreshVoices() }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
-        speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = "Voz local no disponible" } }
-        translation.prepare({ ready = true; status.text = "Modelos preparados" }, { status.text = it.message })
+        speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = localized("Voz local no disponible") } }
+        translation.prepare({ ready = true; status.text = localized("Modelos preparados") }, { status.text = it.message })
         start.setOnClickListener {
-            if (mode == "Reunión") { status.text = "Audio de reunión pendiente de integración"; return@setOnClickListener }
+            if (mode == "Reunión") { status.text = localized("Audio de reunión pendiente de integración"); return@setOnClickListener }
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
-            if(!ready || voices.selectedItem == null) { status.text = "Modelos o voz no disponibles"; return@setOnClickListener }
+            if(!ready || voices.selectedItem == null) { status.text = localized("Modelos o voz no disponibles"); return@setOnClickListener }
             if(!speech.selectVoice(voices.selectedItem.toString())) return@setOnClickListener
             val source = if(direction.selectedItemPosition == 0) "es" else "en"
             try {
@@ -76,7 +96,7 @@ class MainActivity : Activity() {
                 speech.listen(source, { original ->
                     translation.translate(original,source,{ translated -> if(active) { transcript.append(original+"\n"+translated+"\n\n"); speech.speak(translated) } },{ status.text = it.message })
                 }, { active = false; status.text = "Reconocimiento: "+it })
-                status.text = "Escuchando"
+                status.text = localized("Escuchando")
             } catch(e: Exception) { active = false; status.text = e.message }
         }
     }
