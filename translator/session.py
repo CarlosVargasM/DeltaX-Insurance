@@ -4,13 +4,14 @@ from queue import Queue, Empty
 
 class Session:
     def __init__(self, outgoing, incoming, translation, voice, send_audio,
-                 receive_text, on_error):
+                 receive_text, on_error, receive_audio=None):
         self.outgoing = outgoing
         self.incoming = incoming
         self.translation = translation
         self.voice = voice
         self.send_audio = send_audio
         self.receive_text = receive_text
+        self.receive_audio = receive_audio
         self.on_error = on_error
         self.stop_event = Event()
         self.threads = []
@@ -48,11 +49,12 @@ class Session:
                     continue
                 target = "en" if outgoing else "es"
                 translated = self.translation.translate(text, language, target)
+                self.receive_text(text, translated)
+                wave, rate = self.voice.synthesize(translated, target)
                 if outgoing:
-                    wave, rate = self.voice.synthesize(translated, target)
                     self.send_audio(wave, rate)
-                else:
-                    self.receive_text(text, translated)
+                elif self.receive_audio is not None:
+                    self.receive_audio(wave, rate)
         except Exception as exc:
             self.on_error(exc)
             self.stop_event.set()
