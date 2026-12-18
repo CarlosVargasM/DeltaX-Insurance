@@ -3,6 +3,7 @@ from tkinter import ttk
 from threading import Thread
 from application import Application
 from routing import endpoints
+from meeting_setup import meeting_profile
 
 root = tk.Tk()
 root.title("DeltaX Translator")
@@ -45,6 +46,8 @@ speaker.set("Ryan")
 target = ttk.Combobox(root,values=["English","Español"],state="readonly")
 target.set("English")
 target.pack()
+meeting_hint = tk.StringVar(value='')
+meeting_label = ttk.Label(root,textvariable=meeting_hint,wraplength=390)
 def refresh_mode(*_):
     meeting = mode.get() == "Reunión"
     for i in (1,2):
@@ -54,6 +57,16 @@ def refresh_mode(*_):
         else:
             field_labels[i].pack_forget()
             fields[i].pack_forget()
+    if meeting:
+        profile = meeting_profile(devices)
+        if profile:
+            for field, device_id in zip(fields,profile['ids']):
+                field.set(next(k for k in (inputs if field in fields[:2] else outputs) if k.startswith(str(device_id)+':')))
+            meeting_hint.set('Meet / Zoom / Teams: Mic: '+profile['mic']+' | Speaker: '+profile['speaker'])
+        else:
+            meeting_hint.set('Meet / Zoom / Teams: two separate virtual audio cables required.')
+        meeting_label.pack(before=status_label)
+    else: meeting_label.pack_forget()
     if mode.get() == "Discurso": target.pack(before=status_label)
     else: target.pack_forget()
 status = tk.StringVar(value="Preparado")
@@ -77,6 +90,9 @@ def start():
         playback = outputs[fields[3].get()]
     except KeyError:
         report("Selecciona los dispositivos de audio")
+        return
+    if selected_mode == 'meeting' and not meeting_profile(devices):
+        report('Two separate virtual audio cables required')
         return
     start_button.config(state="disabled")
     def worker():
