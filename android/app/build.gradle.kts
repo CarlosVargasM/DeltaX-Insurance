@@ -8,3 +8,11 @@ android {
 defaultConfig { applicationId = "com.deltax.translator"; minSdk = 26; targetSdk = 35; versionCode = 6; versionName = "0.6" } }
 
 dependencies { implementation("com.google.mlkit:translate:17.0.3") }
+
+val generateBrandIcon by tasks.registering {
+    val source = file("src/main/assets/deltax-icon.png.b64")
+    val target = file("src/main/res/drawable/deltax_icon.png")
+    inputs.file(source); outputs.file(target)
+    doLast { target.parentFile.mkdirs(); target.writeBytes(java.util.Base64.getMimeDecoder().decode(source.readText())) }
+}
+tasks.named("preBuild") { dependsOn(generateBrandIcon) }
