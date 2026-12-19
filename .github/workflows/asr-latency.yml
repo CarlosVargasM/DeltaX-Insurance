@@ -40,7 +40,7 @@ jobs:
           import soundfile as sf,json
           refs=[]
           for lang in ('es','en'):
-              ds=load_dataset('google/fleurs',lang+'_es' if lang=='es' else 'en_us',split='test',streaming=True,trust_remote_code=True).cast_column('audio',Audio(sampling_rate=16000))
+              ds=load_dataset('google/fleurs','es_419' if lang=='es' else 'en_us',split='test',streaming=True,trust_remote_code=True).cast_column('audio',Audio(sampling_rate=16000))
               for i,row in enumerate(ds.take(10)):
                   path=f'human/{lang}-{i}.wav'
                   sf.write(path,row['audio']['array'],16000)
