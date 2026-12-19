@@ -50,6 +50,7 @@ class MainActivity : Activity() {
         if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) pendingStart?.invoke()
         else if (requestCode == 1) status.text = localized("Permiso de micrófono denegado")
     }
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun color(hex: String) = Color.parseColor(hex)
     private fun brandBitmap(name: String): android.graphics.Bitmap {
         val bytes = android.util.Base64.decode(assets.open(name + ".b64").bufferedReader().use { it.readText() }, android.util.Base64.DEFAULT)
@@ -63,15 +64,17 @@ class MainActivity : Activity() {
     }
     private fun styleButton(button: Button) {
         button.backgroundTintList = null
-        button.background = GradientDrawable().apply { colors = intArrayOf(color("#374C37"), color("#426B46"), color("#31583B")); orientation = GradientDrawable.Orientation.TL_BR; setStroke(1, color("#A9B8A5")); cornerRadius = 14f * resources.displayMetrics.density }
-        button.setTextColor(Color.WHITE)
+        button.background = GradientDrawable().apply { setColor(color("#243A2D")); setStroke(dp(1), color("#45614B")); cornerRadius = dp(9).toFloat() }
+        button.setTextColor(color("#E5F1F0"))
+        button.textSize = 13f
+        button.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         button.isAllCaps = false
         button.layoutParams = LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = (8 * resources.displayMetrics.density).toInt() }
         button.minHeight = (48 * resources.displayMetrics.density).toInt()
     }
     private fun adapter(items: List<String>) = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#F1F2E8")) }
-        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#F1F2E8")) }
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = super.getView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")) }
+        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = super.getDropDownView(position, convertView, parent).apply { (this as TextView).setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")) }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,7 +115,7 @@ class MainActivity : Activity() {
         status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#4B5F4D")) }; panel.addView(status)
         direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
-        transcript = TextView(this).apply { setTextColor(color("#23372A")); setBackgroundColor(color("#F1F2E8")); textSize = 18f; setPadding(16,16,16,16) }
+        transcript = TextView(this).apply { setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
         panel.addView(Button(this).apply { text = "Detener"; labels.add(this to "Detener"); styleButton(this); setOnClickListener { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); status.text = localized("Detenido") } })
         panel.addView(ScrollView(this).apply { addView(transcript) }, LinearLayout.LayoutParams(-1,0,1f))
@@ -133,20 +136,22 @@ class MainActivity : Activity() {
         val welcome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
-            setPadding(16,16,16,16)
+            setPadding(dp(24),dp(16),dp(24),dp(24))
             setBackgroundColor(color("#FAF9F1"))
         }
-        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; visibility = View.GONE; letterSpacing = 0.12f; textSize = 16f; setTextColor(color("#23372A")) }, LinearLayout.LayoutParams(0,-2,1f)) }
+        val welcomeBar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL; addView(TextView(this@MainActivity).apply { text = "TRANSLATOR"; letterSpacing = 0.12f; textSize = 14f; setTextColor(color("#23372A")) }, LinearLayout.LayoutParams(0,-2,1.5f)) }
         welcome.addView(welcomeBar, LinearLayout.LayoutParams(-1,-2))
-        welcome.addView(brandLogo(114))
-        val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 28f; typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#23372A")); setPadding(0,24,0,24) }
+        welcome.addView(brandLogo(114).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(18) })
+        val headline = TextView(this).apply { text = "HABLA.\nCOMUNICA.\nCONECTA."; textSize = 37f; setLineSpacing(0f,0.98f); typeface = android.graphics.Typeface.SERIF; gravity = android.view.Gravity.CENTER; setTextColor(color("#23372A")); setPadding(0,24,0,24) }
+        welcome.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
         welcome.addView(headline)
-        val description = TextView(this).apply { text = "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."; textSize = 18f; gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); setPadding(0,0,0,24) }
+        val description = TextView(this).apply { text = "Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones."; textSize = 16f; setLineSpacing(dp(4).toFloat(),1f); gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); setPadding(0,0,0,24) }
         welcome.addView(description)
         welcome.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
         val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); background = android.graphics.drawable.BitmapDrawable(resources, brandBitmap("leaf-texture.jpg")).apply { gravity = android.view.Gravity.FILL; setColorFilter(0x66203816, android.graphics.PorterDuff.Mode.SRC_OVER) }; setOnClickListener { setContentView(panel) } }
-        welcome.addView(begin, LinearLayout.LayoutParams(-1,-2))
-        val footer = TextView(this).apply { text = "Español · English · Traducción por voz"; gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); setPadding(0,12,0,12) }; welcome.addView(footer)
+        begin.textSize = 16f; begin.setTextColor(Color.WHITE)
+        welcome.addView(begin, LinearLayout.LayoutParams(-1,dp(60)))
+        val footer = TextView(this).apply { text = "Español · English · Traducción por voz"; gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); textSize = 11f; setPadding(0,dp(12),0,0) }; welcome.addView(footer)
         for (lang in listOf("ES","EN","QU","NA","HT")) {
             welcomeBar.addView(Button(this).apply {
                 text = lang
