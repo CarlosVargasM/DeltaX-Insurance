@@ -24,6 +24,14 @@ jobs:
           name: DeltaX-Translator-macOS
           path: DeltaX-Translator-macOS.zip
           if-no-files-found: error
+      - name: Functional multilingual audio
+        run: python translator/functional_audio_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DeltaX-Translator-macOS-functional-results
+          path: functional-audio-results.json
+          if-no-files-found: warn
   ios-toolchain:
     runs-on: macos-latest
     steps:
@@ -31,3 +39,45 @@ jobs:
       - run: xcodebuild -version
       - run: xcodebuild -showsdks
       - run: xcrun simctl list devices available
+      - name: Generate personal Xcode project
+        run: |
+          brew install xcodegen
+          python3 - <<'PY'
+          import base64, json
+          from pathlib import Path
+          assets = Path("apple/ios/Sources/Assets.xcassets")
+          logo = assets / "DeltaXLogo.imageset"
+          logo.mkdir(parents=True, exist_ok=True)
+          (assets / "Contents.json").write_text(json.dumps({"info":{"author":"xcode","version":1}}))
+          (logo / "logo.jpg").write_bytes(base64.b64decode(Path("android/app/src/main/assets/deltax-logo.jpg.b64").read_text()))
+          (logo / "Contents.json").write_text(json.dumps({"images":[{"idiom":"universal","filename":"logo.jpg"}],"info":{"author":"xcode","version":1}}))
+          PY
+          cd apple/ios
+          xcodegen generate
+      - name: Build unsigned iPhone and iPad app
+        run: |
+          cd apple/ios
+          xcodebuild -project DeltaX-Translator.xcodeproj -scheme DeltaX-Translator -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent build/Build/Products/Debug-iphoneos/DeltaX-Translator.app DeltaX-Translator-iOS-unsigned.zip
+          ditto -c -k --keepParent DeltaX-Translator.xcodeproj project.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeltaX-Translator-iOS-personal
+          path: |
+            apple/ios/DeltaX-Translator-iOS-unsigned.zip
+            apple/ios/project.zip
+            apple/ios/project.yml
+            apple/ios/Sources
+            apple/ios/Tests
+          if-no-files-found: error
+      - name: iOS simulator language policy tests
+        run: |
+          cd apple/ios
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          xcodebuild -project DeltaX-Translator.xcodeproj -scheme DeltaX-Translator -destination "platform=iOS Simulator,id=$device" -resultBundlePath Tests.xcresult CODE_SIGNING_ALLOWED=NO test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DeltaX-Translator-iOS-tests
+          path: apple/ios/Tests.xcresult
+          if-no-files-found: warn
