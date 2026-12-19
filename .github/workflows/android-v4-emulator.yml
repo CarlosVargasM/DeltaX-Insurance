@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 jobs:
   install:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 34, 35]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +24,7 @@ jobs:
       - run: gradle -p android :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: DeltaX-Translator-v4
+          name: DeltaX-Translator-api-${{ matrix.api }}
           path: android/app/build/outputs/apk/debug/*.apk
       - name: Enable KVM
         run: |
@@ -35,7 +39,7 @@ jobs:
           espeak-ng -v en-us -w /tmp/en.wav "Good morning, we need water."
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -allow-host-audio
@@ -51,6 +55,7 @@ jobs:
             adb pull /sdcard/window.xml window.xml
             python3 android/verify_voice_ui.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: emulator-welcome
+          name: emulator-welcome-${{ matrix.api }}
           path: welcome.png
