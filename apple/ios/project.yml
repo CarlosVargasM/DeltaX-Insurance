@@ -1,0 +1,40 @@
+name: DeltaX-Translator
+options:
+  deploymentTarget:
+    iOS: "18.0"
+targets:
+  DeltaX-Translator:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.deltax.translator
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: DeltaX Translator
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Capturar tu voz para traducirla localmente.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Reconocer tu voz para traducirla localmente.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+  DeltaX-TranslatorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: DeltaX-Translator
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.deltax.translator.tests
+        SWIFT_VERSION: "5.0"
+schemes:
+  DeltaX-Translator:
+    build:
+      targets:
+        DeltaX-Translator: all
+        DeltaX-TranslatorTests: [test]
+    test:
+      targets: [DeltaX-TranslatorTests]
