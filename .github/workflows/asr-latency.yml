@@ -31,6 +31,22 @@ jobs:
           cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release
           cmake --build whisper.cpp/build --config Release -j 2
           bash whisper.cpp/models/download-ggml-model.sh small
+      - name: Obtain human speech samples
+        run: |
+          mkdir -p human
+          python -m pip install 'datasets[audio]<4' soundfile
+          python - <<'PY'
+          from datasets import load_dataset, Audio
+          import soundfile as sf,json
+          refs=[]
+          for lang in ('es','en'):
+              ds=load_dataset('google/fleurs',lang+'_es' if lang=='es' else 'en_us',split='test',streaming=True,trust_remote_code=True).cast_column('audio',Audio(sampling_rate=16000))
+              for i,row in enumerate(ds.take(10)):
+                  path=f'human/{lang}-{i}.wav'
+                  sf.write(path,row['audio']['array'],16000)
+                  refs.append(dict(path=path,language=lang,reference=row['transcription']))
+          with open('human/refs.json','w') as f: json.dump(refs,f,ensure_ascii=False)
+          PY
       - env:
           ENGINE: ${{ matrix.engine }}
         run: |
@@ -61,6 +77,22 @@ jobs:
                   start=time.perf_counter()
                   result=recognize(path)
                   results.append(dict(result,expected_language=lang,seconds=time.perf_counter()-start,repeat=repeat))
+          import re,unicodedata
+          def words(s):
+              return re.findall(r'\w+',unicodedata.normalize('NFC',s.lower()))
+          def edits(a,b):
+              d=list(range(len(b)+1))
+              for i,x in enumerate(a,1):
+                  n=[i]
+                  for j,y in enumerate(b,1): n.append(min(n[-1]+1,d[j]+1,d[j-1]+(x!=y)))
+                  d=n
+              return d[-1]
+          for row in json.load(open('human/refs.json')):
+              start=time.perf_counter()
+              result=recognize(row['path'])
+              elapsed=time.perf_counter()-start
+              a,b=words(row['reference']),words(result['text'])
+              results.append(dict(result,expected_language=row['language'],reference=row['reference'],seconds=elapsed,word_errors=edits(a,b),reference_words=len(a),sample=row['path']))
           print(json.dumps(results,ensure_ascii=False,indent=2))
           with open('results.json','w') as f: json.dump(results,f,ensure_ascii=False)
           PY
