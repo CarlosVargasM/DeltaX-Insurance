@@ -25,6 +25,14 @@ jobs:
           name: DeltaX-Translator-Windows
           path: dist/DeltaX-Translator/
           if-no-files-found: error
+      - name: Functional multilingual audio
+        run: python translator/functional_audio_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DeltaX-Translator-Windows-functional-results
+          path: functional-audio-results.json
+          if-no-files-found: warn
   android:
     runs-on: ubuntu-latest
     steps:
