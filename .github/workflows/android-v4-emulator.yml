@@ -58,4 +58,6 @@ jobs:
         if: always()
         with:
           name: emulator-welcome-${{ matrix.api }}
-          path: welcome.png
+          path: |
+            welcome.png
+            android-functional-results.json
