@@ -51,7 +51,12 @@ jobs:
           (assets / "Contents.json").write_text(json.dumps({"info":{"author":"xcode","version":1}}))
           (logo / "logo.jpg").write_bytes(base64.b64decode(Path("android/app/src/main/assets/deltax-logo.jpg.b64").read_text()))
           (logo / "Contents.json").write_text(json.dumps({"images":[{"idiom":"universal","filename":"logo.jpg"}],"info":{"author":"xcode","version":1}}))
+          icon = assets / "AppIcon.appiconset"
+          icon.mkdir(exist_ok=True)
+          (icon / "icon.png").write_bytes(base64.b64decode(Path("android/app/src/main/assets/deltax-icon.png.b64").read_text()))
+          (icon / "Contents.json").write_text(json.dumps({"images":[{"idiom":"universal","platform":"ios","size":"1024x1024","filename":"icon.png"}],"info":{"author":"xcode","version":1}}))
           PY
+          sips -z 1024 1024 apple/ios/Sources/Assets.xcassets/AppIcon.appiconset/icon.png
           cd apple/ios
           xcodegen generate
       - name: Build unsigned iPhone and iPad app
