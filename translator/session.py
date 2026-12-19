@@ -3,6 +3,7 @@ from threading import Event, Thread
 from queue import Queue, Empty
 from collections import deque
 from threading import RLock
+from time import monotonic
 
 class Session:
     def __init__(self, outgoing, incoming, translation, voice, send_audio,
@@ -20,6 +21,7 @@ class Session:
         self.threads = []
         self.echo_lock = RLock()
         self.last_output = {True: deque(maxlen=1), False: deque(maxlen=1)}
+        self.metrics = {True: deque(maxlen=1000), False: deque(maxlen=1000)}
 
     def start(self, microphone, meeting_capture):
         if self.threads:
@@ -44,6 +46,8 @@ class Session:
     def _capture(self, recognizer, device, q):
         try:
             for result in recognizer.listen(input_device=device, stop=self.stop_event):
+                if self.stop_event.is_set():
+                    break
                 q.put(result)
         except Exception as exc:
             self.on_error(exc)
@@ -56,12 +60,15 @@ class Session:
                     text, language = q.get(timeout=0.1)
                 except Empty:
                     continue
+                started = monotonic()
                 target = self.target_language or ("en" if outgoing else "es")
                 if self.target_language == "auto":
                     target = "es" if language.split("-")[0] == "en" else "en"
                 translated = text if language.split("-")[0] == target else self.translation.translate(text, language, target)
                 self.receive_text(text, translated)
+                translated_at = monotonic()
                 wave, rate = self.voice.synthesize(translated, target)
+                self.metrics[outgoing].append({'translation_seconds': translated_at - started, 'voice_seconds': monotonic() - translated_at})
                 if audio_queue is not None:
                     audio_queue.put((wave, rate))
                 elif outgoing:
