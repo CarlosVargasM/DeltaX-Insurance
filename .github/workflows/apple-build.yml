@@ -18,6 +18,11 @@ jobs:
       - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
       - run: pip install pyinstaller
       - run: pyinstaller --noconfirm --onedir --windowed --name DeltaX-Translator --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py
+      - name: Set microphone usage and local signature
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Capturar voz para traducción local." dist/DeltaX-Translator.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/DeltaX-Translator.app
+          codesign --verify --deep dist/DeltaX-Translator.app
       - run: ditto -c -k --keepParent dist/DeltaX-Translator.app DeltaX-Translator-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
