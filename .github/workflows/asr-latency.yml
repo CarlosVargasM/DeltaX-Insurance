@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [whisper, parakeet, whisper-cpp]
+        engine: [whisper, parakeet, whisper-cpp, whisper-tiny]
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -19,10 +19,12 @@ jobs:
           espeak-ng -v es -w es.wav "Buenos días, necesitamos agua."
           espeak-ng -v en-us -w en.wav "Good morning, we need water."
           for lang in es en; do ffmpeg -y -i "$lang.wav" -ar 16000 -ac 1 "${lang}16.wav"; done
-      - if: matrix.engine == 'whisper'
+      - if: matrix.engine == 'whisper' || matrix.engine == 'whisper-tiny'
         run: pip install faster-whisper
       - if: matrix.engine == 'parakeet'
-        run: pip install 'nemo_toolkit[asr]' 
+        run: |
+          pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install 'nemo_toolkit[asr]' 'torch==2.6.0' 'torchaudio==2.6.0' 
       - if: matrix.engine == 'whisper-cpp'
         run: |
           git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git
@@ -35,9 +37,9 @@ jobs:
           python - <<'PY'
           import os,time,json
           engine=os.environ['ENGINE']
-          if engine=='whisper':
+          if engine in ('whisper','whisper-tiny'):
               from faster_whisper import WhisperModel
-              model=WhisperModel('small',device='cpu',compute_type='int8')
+              model=WhisperModel('tiny' if engine=='whisper-tiny' else 'small',device='cpu',compute_type='int8',cpu_threads=2)
               def recognize(path):
                   segments,info=model.transcribe(path,beam_size=1)
                   return {'text':' '.join(s.text for s in segments),'language':info.language}
