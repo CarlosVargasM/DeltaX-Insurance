@@ -1,4 +1,5 @@
 name: Translator builds
+# Rebuild current main after December 19 recognition changes; artifacts remain candidates pending device validation.
 on:
   push:
     paths:
