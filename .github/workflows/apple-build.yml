@@ -1,0 +1,25 @@
+name: Cicada Apple validation
+on:
+  push:
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-build.yml'
+  workflow_dispatch:
+jobs:
+  macos-runtime:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r translator/requirements.txt scipy
+      - run: python -m compileall -q translator
+      - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
+  ios-toolchain:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: xcodebuild -showsdks
+      - run: xcrun simctl list devices available
