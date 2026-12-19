@@ -30,7 +30,7 @@ def wait_text(words, timeout=180):
 
 def choose(direction):
     tap("→")
-    for _ in range(16):
+    for attempt in range(24):
         ns=nodes()
         for n in ns:
             if n.get("text","") == direction:
@@ -40,7 +40,9 @@ def choose(direction):
         if popup is None: break
         a,b,c,d=map(int,re.findall(r"\d+",popup.get("bounds")))
         x=(a+c)//2
-        adb("shell","input","swipe",str(x),str(b+(d-b)*3//4),str(x),str(b+(d-b)//4),"350")
+        low, high = b+(d-b)//4, b+(d-b)*3//4
+        start, end = (low,high) if attempt < 8 else (high,low)
+        adb("shell","input","swipe",str(x),str(start),str(x),str(end),"350")
     adb("shell","input","keyevent","4")
     raise AssertionError("Direction missing: "+direction)
 
