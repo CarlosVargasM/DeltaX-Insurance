@@ -19,7 +19,7 @@ class MainActivity : Activity() {
     private lateinit var meetingAudio: MeetingAudio
     private var uiLanguage = 0
     private val languageNames = listOf("Español", "English", "Runasimi", "Náhuat", "Kreyòl ayisyen")
-    private val pairs = listOf(0 to 1, 1 to 0) + (0..4).flatMap { a -> (0..4).filter { b -> a != b && !(a < 2 && b < 2) }.map { b -> a to b } }
+    private val pairs = listOf(0 to 1, 1 to 0) + (0..4).flatMap { a -> (0..4).filter { b -> a != b && (a < 2 || b < 2) && !(a < 2 && b < 2) }.map { b -> a to b } }
     private val dictionary = listOf(
         listOf("Traducción no disponible por el momento", "Translation currently unavailable", "Kunankama mana t’ikray atikun", "Axkan te weli tikpatka", "Tradiksyon pa disponib pou kounye a"),
         listOf("Discurso", "Speech", "Rimay", "Tajtul", "Diskou"),
