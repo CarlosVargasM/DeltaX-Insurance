@@ -1,4 +1,4 @@
-name: Cicada Apple validation
+name: DeltaX-Translator Apple validation
 on:
   push:
     paths:
