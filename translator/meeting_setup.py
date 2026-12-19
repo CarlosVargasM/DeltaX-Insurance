@@ -1,7 +1,7 @@
 """Pair two independent VB-Audio virtual cables for meeting applications."""
 import re
 
-def meeting_profile(devices):
+def meeting_profile(devices, microphone_id=None, speaker_id=None):
     def cable(d):
         return re.search(r'\bcable(?:[- ]([a-d]))?\s+(input|output)\b', d['name'], re.I)
     pairs = {}
@@ -20,8 +20,8 @@ def meeting_profile(devices):
             if key[0]!=other[0] or key[1]==other[1]:
                 continue
             physical = [d for d in devices if d['host']==key[0] and not cable(d) and 'virtual' not in d['name'].lower()]
-            mic = next((d for d in physical if d['input']),None)
-            speaker = next((d for d in physical if d['output']),None)
+            mic = next((d for d in physical if d['input'] and (microphone_id is None or d['id']==microphone_id)),None)
+            speaker = next((d for d in physical if d['output'] and (speaker_id is None or d['id']==speaker_id)),None)
             if mic and speaker:
                 return {'ids':[mic['id'],incoming['output']['id'],outgoing['input']['id'],speaker['id']], 'mic':outgoing['output']['name'], 'speaker':incoming['input']['name']}
     return None
