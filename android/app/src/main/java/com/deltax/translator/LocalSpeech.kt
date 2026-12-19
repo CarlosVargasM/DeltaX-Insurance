@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -27,14 +30,20 @@ class LocalSpeech(private val context: Context) {
     }
     fun speak(text: String): Int = tts?.speak(text, TextToSpeech.QUEUE_ADD, null, java.util.UUID.randomUUID().toString()) ?: TextToSpeech.ERROR
     fun listen(language: String, result: (String, String) -> Unit, error: (Int) -> Unit) {
-        check(SpeechRecognizer.isRecognitionAvailable(context) || (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))) { "Instala un servicio de reconocimiento de voz compatible" }
         stop()
-        val engine = if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        if (Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) { error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE); return }
+        val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         recognizer = engine
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if(language == "es") "es-ES" else "en-US")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            if (Build.VERSION.SDK_INT >= 34) {
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, arrayListOf("es-ES", "en-US"))
+                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf("es-ES", "en-US"))
+            }
         }
         var detected = language
         running = true
@@ -60,7 +69,42 @@ class LocalSpeech(private val context: Context) {
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        engine.startListening(intent)
+        if (Build.VERSION.SDK_INT >= 33) {
+            val required = if (Build.VERSION.SDK_INT >= 34) listOf("es-ES", "en-US") else listOf(if (language == "es") "es-ES" else "en-US")
+            fun prepare(index: Int) {
+                if (!running || recognizer !== engine) return
+                if (index == required.size) { engine.startListening(intent); return }
+                val tag = required[index]
+                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+                engine.checkRecognitionSupport(request, context.mainExecutor, object : RecognitionSupportCallback {
+                    override fun onSupportResult(support: RecognitionSupport) {
+                        if (!running || recognizer !== engine) return
+                        if (support.installedOnDeviceLanguages.any { it.replace('_','-').equals(tag, true) }) {
+                            prepare(index + 1)
+                        } else if (Build.VERSION.SDK_INT >= 34) {
+                            engine.triggerModelDownload(request, context.mainExecutor, object : ModelDownloadListener {
+                                override fun onSuccess() { prepare(index + 1) }
+                                override fun onProgress(completedPercent: Int) {}
+                                override fun onScheduled() { if (running && recognizer === engine) { running = false; error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) } }
+                                override fun onError(code: Int) { if (running && recognizer === engine) { running = false; error(code) } }
+                            })
+                        } else {
+                            engine.triggerModelDownload(request)
+                            running = false
+                            error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                        }
+                    }
+                    override fun onError(code: Int) {
+                        if (running && recognizer === engine) { running = false; error(code) }
+                    }
+                })
+            }
+            prepare(0)
+        } else engine.startListening(intent)
     }
     fun stop() { running = false; recognizer?.cancel(); recognizer?.destroy(); recognizer = null }
     fun close() { stop(); tts?.shutdown(); tts = null }
