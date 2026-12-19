@@ -1,0 +1,25 @@
+name: Repository naming audit
+on:
+  push:
+    paths:
+      - '.github/workflows/name-audit.yml'
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan tracked files and paths
+        shell: bash
+        run: |
+          term=$(printf '\143\151\143\141\144\141')
+          git grep -inI "$term" -- . > naming-audit.txt || test "$?" -eq 1
+          git ls-files | grep -i "$term" > naming-paths.txt || test "$?" -eq 1
+          git log --all --regexp-ignore-case --grep="$term" --oneline > naming-history.txt
+          cat naming-audit.txt naming-paths.txt naming-history.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naming-audit
+          path: naming-*.txt
