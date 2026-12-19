@@ -1,0 +1,38 @@
+name: Parakeet ONNX latency
+on:
+  push:
+    paths: ['.github/workflows/parakeet-onnx.yml']
+  workflow_dispatch:
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install onnx-asr onnxruntime huggingface_hub "datasets[audio]<4" soundfile
+      - shell: bash
+        run: |
+          python - <<'PY'
+          import onnx_asr, time, json, soundfile as sf
+          from datasets import load_dataset, Audio
+          model=onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v3",quantization="int8")
+          results=[]
+          for lang,config in [('es','es_419'),('en','en_us')]:
+              ds=load_dataset('google/fleurs',config,split='test',streaming=True,trust_remote_code=True).cast_column('audio',Audio(sampling_rate=16000))
+              for i,row in enumerate(ds.take(10)):
+                  sf.write('sample.wav',row['audio']['array'],16000)
+                  start=time.perf_counter()
+                  result=model.recognize('sample.wav')
+                  results.append(dict(language=lang,reference=row['transcription'],text=str(result),seconds=time.perf_counter()-start))
+          print(json.dumps(results,ensure_ascii=True))
+          with open('results.json','w',encoding='utf-8') as f: json.dump(results,f)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parakeet-onnx-${{ matrix.os }}
+          path: results.json
