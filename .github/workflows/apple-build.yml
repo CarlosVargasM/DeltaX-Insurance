@@ -16,6 +16,14 @@ jobs:
       - run: pip install -r translator/requirements.txt scipy
       - run: python -m compileall -q translator
       - run: python -c "import sys; sys.path.insert(0,'translator'); import application, session, routing, recognition; print('Runtime imports OK')"
+      - run: pip install pyinstaller
+      - run: pyinstaller --noconfirm --onedir --windowed --name Cicada --collect-all faster_whisper --collect-all argostranslate --collect-all piper --collect-all transformers --collect-all qwen_tts translator/main.py
+      - run: ditto -c -k --keepParent dist/Cicada.app Cicada-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cicada-macOS
+          path: Cicada-macOS.zip
+          if-no-files-found: error
   ios-toolchain:
     runs-on: macos-latest
     steps:
