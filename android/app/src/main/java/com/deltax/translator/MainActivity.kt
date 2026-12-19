@@ -62,6 +62,11 @@ class MainActivity : Activity() {
         contentDescription = "DeltaX — Agtech · Carbon Credits · Green Finance"
         layoutParams = LinearLayout.LayoutParams(-1, (height * resources.displayMetrics.density).toInt())
     }
+    private fun languageStyle(button: Button, selected: Boolean) {
+        button.background = GradientDrawable().apply { setColor(color(if(selected) "#314D34" else "#FAF9F1")); setStroke(dp(1),color("#BBC5B3")); cornerRadius = dp(16).toFloat() }
+        button.setTextColor(color(if(selected) "#FFFFFF" else "#23372A"))
+        button.textSize = 13f
+    }
     private fun styleButton(button: Button) {
         button.backgroundTintList = null
         button.background = GradientDrawable().apply { setColor(color("#243A2D")); setStroke(dp(1), color("#45614B")); cornerRadius = dp(9).toFloat() }
@@ -123,9 +128,11 @@ class MainActivity : Activity() {
             languageBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
+                languageStyle(this, lang == "ES")
                 layoutParams = LinearLayout.LayoutParams(0,-2,1f); minWidth = 0; minimumWidth = 0; setPadding(0,0,0,0)
                 setOnClickListener {
                     uiLanguage = listOf("ES","EN","QU","NA","HT").indexOf(lang)
+                    for (i in 0 until languageBar.childCount) languageStyle(languageBar.getChildAt(i) as Button, i == uiLanguage)
                     labels.forEach { (view, original) -> view.text = localized(original) }
                     val current = status.text.toString()
                     status.text = localized(current)
@@ -150,16 +157,18 @@ class MainActivity : Activity() {
         welcome.addView(View(this), LinearLayout.LayoutParams(1,0,1f))
         val begin = Button(this).apply { text = "Comenzar  →"; styleButton(this); background = android.graphics.drawable.BitmapDrawable(resources, brandBitmap("leaf-texture.jpg")).apply { gravity = android.view.Gravity.FILL; setColorFilter(0x66203816, android.graphics.PorterDuff.Mode.SRC_OVER) }; setOnClickListener { setContentView(panel) } }
         begin.textSize = 16f; begin.setTextColor(Color.WHITE)
+        begin.outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(view: View, outline: android.graphics.Outline) { outline.setRoundRect(0,0,view.width,view.height,dp(16).toFloat()) } }; begin.clipToOutline = true
         welcome.addView(begin, LinearLayout.LayoutParams(-1,dp(60)))
         val footer = TextView(this).apply { text = "Español · English · Traducción por voz"; gravity = android.view.Gravity.CENTER; setTextColor(color("#4B5F4D")); textSize = 11f; setPadding(0,dp(12),0,0) }; welcome.addView(footer)
         for (lang in listOf("ES","EN","QU","NA","HT")) {
             welcomeBar.addView(Button(this).apply {
                 text = lang
                 styleButton(this)
+                languageStyle(this, lang == "ES")
                 layoutParams = LinearLayout.LayoutParams(0,-2,1f); minWidth = 0; minimumWidth = 0; setPadding(0,0,0,0)
                 setOnClickListener {
                     languageBar.getChildAt(listOf("ES","EN","QU","NA","HT").indexOf(lang)).performClick()
-                    for (i in 1..5) { val b = welcomeBar.getChildAt(i) as? Button ?: continue; b.alpha = if (b.text == lang) 1f else 0.65f }
+                    for (i in 1..5) { val b = welcomeBar.getChildAt(i) as? Button ?: continue; languageStyle(b, b.text == lang) }
                     headline.text = localized("HABLA.\nCOMUNICA.\nCONECTA.")
                     begin.text = localized("Comenzar  →")
                     description.text = localized("Comunícate en tu idioma. Escucha y traduce conversaciones, discursos y reuniones.")
