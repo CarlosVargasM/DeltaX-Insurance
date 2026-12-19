@@ -18,7 +18,10 @@ class MainActivity : Activity() {
     private lateinit var transcript: TextView
     private lateinit var meetingAudio: MeetingAudio
     private var uiLanguage = 0
+    private val languageNames = listOf("Español", "English", "Runasimi", "Náhuat", "Kreyòl ayisyen")
+    private val pairs = listOf(0 to 1, 1 to 0) + (0..4).flatMap { a -> (0..4).filter { b -> a != b && !(a < 2 && b < 2) }.map { b -> a to b } }
     private val dictionary = listOf(
+        listOf("Traducción no disponible por el momento", "Translation currently unavailable", "Kunankama mana t’ikray atikun", "Axkan te weli tikpatka", "Tradiksyon pa disponib pou kounye a"),
         listOf("Discurso", "Speech", "Rimay", "Tajtul", "Diskou"),
         listOf("Conversación", "Conversation", "Rimanakuy", "Mujmusta", "Konvèsasyon"),
         listOf("Reunión", "Meeting", "Tantanakuy", "Nechikulis", "Reyinyon"),
@@ -118,7 +121,7 @@ class MainActivity : Activity() {
         }
         panel.addView(modeStatus)
         status = TextView(this).apply { text = "Preparando modelos locales"; setTextColor(color("#4B5F4D")) }; panel.addView(status)
-        direction = Spinner(this); direction.adapter = adapter(listOf("Español → English","English → Español")); panel.addView(direction)
+        direction = Spinner(this); direction.adapter = adapter(pairs.map { (a,b) -> "${languageNames[a]} → ${languageNames[b]}" }); panel.addView(direction)
         voices = Spinner(this); panel.addView(voices)
         transcript = TextView(this).apply { setTextColor(color("#23372A")); setBackgroundColor(color("#FAF9F1")); textSize = 18f; setPadding(16,16,16,16) }
         val start = Button(this).apply { text = "Iniciar"; labels.add(this to "Iniciar"); styleButton(this) }; panel.addView(start)
@@ -177,9 +180,9 @@ class MainActivity : Activity() {
             })
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(welcome) })
-        fun refreshVoices() { voices.adapter = adapter(speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList()) }
+        fun refreshVoices() { voices.adapter = adapter(if (direction.selectedItemPosition in 0..1) speech.voices(if(direction.selectedItemPosition == 0) "en" else "es").toList() else emptyList()) }
         direction.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); refreshVoices() }
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, position: Int, id: Long) { requested = false; sessionId++; active = false; speech.stop(); meetingAudio.stop(); refreshVoices(); if (position > 1) status.text = localized("Traducción no disponible por el momento") }
             override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
         }
         speech.initializeVoice { ok -> runOnUiThread { if(ok) refreshVoices() else status.text = localized("Voz local no disponible") } }
@@ -193,6 +196,7 @@ class MainActivity : Activity() {
         prepareModels()
         pendingStart = { start.performClick() }
         start.setOnClickListener {
+            if (direction.selectedItemPosition !in 0..1) { status.text = localized("Traducción no disponible por el momento"); return@setOnClickListener }
 
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1); return@setOnClickListener }
             if(!ready) { requested = true; prepareModels(); status.text = localized("Preparando modelos locales"); return@setOnClickListener }
